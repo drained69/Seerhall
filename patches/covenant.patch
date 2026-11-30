@@ -1,0 +1,1772 @@
+diff --git a/examples/gno.land/p/demo/covenant/v0/covenant.gno b/examples/gno.land/p/demo/covenant/v0/covenant.gno
+new file mode 100644
+index 0000000..4343d7d
+--- /dev/null
++++ b/examples/gno.land/p/demo/covenant/v0/covenant.gno
+@@ -0,0 +1,183 @@
++// Package covenant is a library for writing Covenant session policies.
++//
++// A Covenant policy is a realm exporting three non-crossing hooks that the
++// VM keeper calls for every message signed by a bound session key:
++//
++//	func Before(master, session address, kind, pkgPath, fn string, args []string, send string) string
++//	func Snapshot(master, session address) string
++//	func After(master, session address, kind, pkgPath, fn string, args []string, send string, snapshot string) string
++//
++// An empty string allows; anything else rejects with that reason. After
++// runs once the message has executed; a rejection reverts the message.
++// Hooks are evaluated on a discarded fork of state, so they are pure.
++//
++// This package composes such hooks from small, auditable pieces:
++//
++//	func policy() *covenant.Policy {
++//		return covenant.New("trading agent").
++//			Require(
++//				covenant.Allow(swap+".Swap", swap+".Collect"),
++//				covenant.ArgMaxInt(swap, "Swap", 1, 50_000_000),
++//				covenant.NoSend(),
++//				covenant.HoursUTC(9, 17),
++//			).
++//			Guard(covenant.MaxDrawdownBps("FOO", foo20.BalanceOf, 500))
++//	}
++//
++//	func Before(master, session address, kind, pkgPath, fn string, args []string, send string) string {
++//		return policy().Before(master, session, kind, pkgPath, fn, args, send)
++//	}
++//	// ... Snapshot and After likewise, plus Render returning policy().Markdown().
++//
++// Build the policy inside each hook (as above) rather than storing it in a
++// package variable: it then never persists foreign function values, and the
++// realm's source is the whole truth about what it enforces.
++package covenant
++
++import (
++	"strconv"
++	"strings"
++)
++
++// Msg is the session-signed message being checked.
++type Msg struct {
++	Master  address
++	Session address
++	Kind    string // "call" (vm/exec) or "run" (vm/run)
++	PkgPath string
++	Func    string // "main" for runs
++	Args    []string
++	Send    string // coins, e.g. "1000ugnot"; "" when none
++}
++
++// Target returns "<pkgPath>.<Func>".
++func (m Msg) Target() string { return m.PkgPath + "." + m.Func }
++
++// Rule is a pre-condition. It returns "" to allow or a reason to reject.
++type Rule interface {
++	Check(m Msg) string
++	Describe() string
++}
++
++// Guard is a post-condition over state: it snapshots before the message
++// and checks after it.
++type Guard interface {
++	Snapshot(master address) string
++	Check(m Msg, snapshot string) string
++	Describe() string
++}
++
++// Policy is a named set of rules (all must pass) and guards (all must pass).
++// Runs ("vm/run" messages, i.e. arbitrary code) are denied unless AllowRun
++// is set, because a run can do anything a call can, without a Func to
++// match rules on.
++type Policy struct {
++	name     string
++	rules    []Rule
++	guards   []Guard
++	allowRun bool
++}
++
++func New(name string) *Policy { return &Policy{name: name} }
++
++func (p *Policy) Require(rs ...Rule) *Policy {
++	p.rules = append(p.rules, rs...)
++	return p
++}
++
++func (p *Policy) Guard(gs ...Guard) *Policy {
++	p.guards = append(p.guards, gs...)
++	return p
++}
++
++// AllowRun lets the session submit vm/run scripts. Rules still see them
++// (Kind "run", Func "main"); guards still check their effects.
++func (p *Policy) AllowRun() *Policy {
++	p.allowRun = true
++	return p
++}
++
++func (p *Policy) Before(master, session address, kind, pkgPath, fn string, args []string, send string) string {
++	m := Msg{master, session, kind, pkgPath, fn, args, send}
++	if kind == "run" && !p.allowRun {
++		return "vm/run is not allowed by policy " + strconv.Quote(p.name)
++	}
++	if kind != "call" && kind != "run" {
++		return "unknown message kind " + strconv.Quote(kind)
++	}
++	for _, r := range p.rules {
++		if reason := r.Check(m); reason != "" {
++			return reason
++		}
++	}
++	return ""
++}
++
++// Snapshot concatenates every guard's snapshot, length-prefixed, so guard
++// output can contain any byte.
++func (p *Policy) Snapshot(master, session address) string {
++	var sb strings.Builder
++	for _, g := range p.guards {
++		s := g.Snapshot(master)
++		sb.WriteString(strconv.Itoa(len(s)))
++		sb.WriteString(":")
++		sb.WriteString(s)
++	}
++	return sb.String()
++}
++
++func (p *Policy) After(master, session address, kind, pkgPath, fn string, args []string, send string, snapshot string) string {
++	m := Msg{master, session, kind, pkgPath, fn, args, send}
++	parts, ok := splitSnapshot(snapshot, len(p.guards))
++	if !ok {
++		return "corrupt snapshot"
++	}
++	for i, g := range p.guards {
++		if reason := g.Check(m, parts[i]); reason != "" {
++			return reason
++		}
++	}
++	return ""
++}
++
++func splitSnapshot(s string, n int) ([]string, bool) {
++	out := make([]string, 0, n)
++	for i := 0; i < n; i++ {
++		colon := strings.IndexByte(s, ':')
++		if colon < 0 {
++			return nil, false
++		}
++		l, err := strconv.Atoi(s[:colon])
++		if err != nil || l < 0 || colon+1+l > len(s) {
++			return nil, false
++		}
++		out = append(out, s[colon+1:colon+1+l])
++		s = s[colon+1+l:]
++	}
++	return out, s == ""
++}
++
++// Markdown renders the policy for humans (and agents) to audit, e.g. from
++// the policy realm's Render.
++func (p *Policy) Markdown() string {
++	var sb strings.Builder
++	sb.WriteString("# Covenant policy: " + p.name + "\n\n")
++	sb.WriteString("Every message a bound session signs must satisfy all of the following.\n\n")
++	sb.WriteString("## Before the message\n\n")
++	if p.allowRun {
++		sb.WriteString("- vm/run scripts are allowed\n")
++	} else {
++		sb.WriteString("- vm/run scripts are **denied**\n")
++	}
++	for _, r := range p.rules {
++		sb.WriteString("- " + r.Describe() + "\n")
++	}
++	sb.WriteString("\n## After the message (otherwise it is reverted)\n\n")
++	if len(p.guards) == 0 {
++		sb.WriteString("- (no post-conditions)\n")
++	}
++	for _, g := range p.guards {
++		sb.WriteString("- " + g.Describe() + "\n")
++	}
++	return sb.String()
++}
+diff --git a/examples/gno.land/p/demo/covenant/v0/covenant_test.gno b/examples/gno.land/p/demo/covenant/v0/covenant_test.gno
+new file mode 100644
+index 0000000..3302c8e
+--- /dev/null
++++ b/examples/gno.land/p/demo/covenant/v0/covenant_test.gno
+@@ -0,0 +1,163 @@
++package covenant
++
++import (
++	"strings"
++	"testing"
++)
++
++const (
++	master  = address("g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5")
++	session = address("g1sss8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf")
++	tok     = "gno.land/r/demo/defi/foo20"
++	other   = "gno.land/r/evil/drain"
++)
++
++func testPolicy() *Policy {
++	return testPolicyWith(func(address) int64 { return 0 })
++}
++
++func testPolicyWith(bal BalanceFunc) *Policy {
++	return New("test").
++		Require(
++			Allow(tok+".Transfer", tok+".Faucet", "gno.land/r/demo/swap.*"),
++			ArgMaxInt(tok, "Transfer", 1, 100),
++			ArgOneOf(tok, "Transfer", 0, "g1friend"),
++			NoSend(),
++		).
++		Guard(MaxDrawdownBps("FOO", bal, 1000), MaxLoss("FOO-abs", bal, 150))
++}
++
++func before(p *Policy, kind, pkg, fn, send string, args ...string) string {
++	return p.Before(master, session, kind, pkg, fn, args, send)
++}
++
++func expectReason(t *testing.T, got, want string) {
++	t.Helper()
++	if want == "" {
++		if got != "" {
++			t.Fatalf("expected allow, got %q", got)
++		}
++		return
++	}
++	if !strings.Contains(got, want) {
++		t.Fatalf("expected reason containing %q, got %q", want, got)
++	}
++}
++
++func TestBefore(t *testing.T) {
++	p := testPolicy()
++	expectReason(t, before(p, "call", tok, "Transfer", "", "g1friend", "100"), "")
++	expectReason(t, before(p, "call", tok, "Faucet", ""), "")
++	expectReason(t, before(p, "call", "gno.land/r/demo/swap", "Anything", ""), "")
++	expectReason(t, before(p, "call", "gno.land/r/demo/swapper", "X", ""), "target not allowed") // prefix attack
++	expectReason(t, before(p, "call", tok, "Approve", "", "g1friend", "1"), "target not allowed: "+tok+".Approve")
++	expectReason(t, before(p, "call", other, "Transfer", ""), "target not allowed")
++	expectReason(t, before(p, "call", tok, "Transfer", "", "g1friend", "101"), "exceeds max 100")
++	expectReason(t, before(p, "call", tok, "Transfer", "", "g1friend", "1e3"), "not an integer")
++	expectReason(t, before(p, "call", tok, "Transfer", "", "g1friend"), "missing argument #1")
++	expectReason(t, before(p, "call", tok, "Transfer", "", "g1stranger", "1"), "is not allowed")
++	expectReason(t, before(p, "call", tok, "Faucet", "5ugnot"), "attaching coins")
++	expectReason(t, before(p, "run", "gno.land/e/g1x/run", "main", ""), "vm/run is not allowed")
++	expectReason(t, before(p, "bogus", tok, "Faucet", ""), "unknown message kind")
++	expectReason(t, before(p.AllowRun(), "run", "gno.land/e/g1x/run", "main", ""), "target not allowed")
++}
++
++func TestGuards(t *testing.T) {
++	balances := map[address]int64{}
++	p := testPolicyWith(func(a address) int64 { return balances[a] })
++	balances[master] = 1000
++	snap := p.Snapshot(master, session)
++
++	after := func() string {
++		return p.After(master, session, "call", tok, "Transfer", []string{"g1friend", "1"}, "", snap)
++	}
++	balances[master] = 900 // -10%: at the limit, allowed
++	expectReason(t, after(), "")
++	balances[master] = 899 // -10.1%
++	expectReason(t, after(), "FOO drawdown above 10% (1000 -> 899)")
++	balances[master] = 2000 // gains are always fine
++	expectReason(t, after(), "")
++
++	balances[master] = 100_000
++	snap = p.Snapshot(master, session)
++	balances[master] = 99_849 // -151: within 10% but above the absolute cap
++	expectReason(t, after(), "FOO-abs loss 151 exceeds max 150")
++
++	expectReason(t, p.After(master, session, "call", tok, "Transfer", nil, "", "garbage"), "corrupt snapshot")
++	expectReason(t, p.After(master, session, "call", tok, "Transfer", nil, "", snap+"1:x"), "corrupt snapshot")
++}
++
++func TestSnapshotEncoding(t *testing.T) {
++	weird := "a:b\x00c:"
++	p := New("enc").Guard(
++		Invariant("weird", func(address) string { return weird },
++			func(m Msg, b string) string {
++				if b != weird {
++					return "mismatch: " + b
++				}
++				return ""
++			}),
++		Invariant("empty", func(address) string { return "" },
++			func(m Msg, b string) string {
++				if b != "" {
++					return "mismatch"
++				}
++				return ""
++			}),
++	)
++	snap := p.Snapshot(master, session)
++	expectReason(t, p.After(master, session, "call", tok, "X", nil, "", snap), "")
++}
++
++func TestSwitchAndCustom(t *testing.T) {
++	on := false
++	p := New("switch").Require(
++		Switch("panic button", func(address) bool { return on }),
++		Custom("no zero-arg calls", func(m Msg) string {
++			if len(m.Args) == 0 {
++				return "need args"
++			}
++			return ""
++		}),
++	)
++	expectReason(t, before(p, "call", tok, "Transfer", "", "x"), "")
++	expectReason(t, before(p, "call", tok, "Transfer", ""), "need args")
++	on = true
++	expectReason(t, before(p, "call", tok, "Transfer", "", "x"), "kill switch engaged: panic button")
++}
++
++func TestDeny(t *testing.T) {
++	p := New("deny").Require(Deny("gno.land/r/sys/covenant.*", tok+".Approve"))
++	expectReason(t, before(p, "call", "gno.land/r/sys/covenant", "Unbind", ""), "target denied")
++	expectReason(t, before(p, "call", tok, "Approve", ""), "target denied")
++	expectReason(t, before(p, "call", tok, "Transfer", ""), "")
++}
++
++func TestMulDivAndBps(t *testing.T) {
++	if got := mulDiv(9_000_000_000_000_000_000, 10_000, 10_000); got != 9_000_000_000_000_000_000 {
++		t.Fatalf("mulDiv overflow: %d", got)
++	}
++	if got := mulDiv(1000, 1000, 10_000); got != 100 {
++		t.Fatalf("mulDiv: %d", got)
++	}
++	for bps, want := range map[int64]string{0: "0%", 500: "5%", 1050: "10.5%", 1: "0.01%", 10_000: "100%"} {
++		if got := bpsString(bps); got != want {
++			t.Fatalf("bpsString(%d) = %q, want %q", bps, got, want)
++		}
++	}
++}
++
++func TestMarkdown(t *testing.T) {
++	md := testPolicy().Markdown()
++	for _, want := range []string{
++		"# Covenant policy: test",
++		"vm/run scripts are **denied**",
++		"`" + tok + ".Transfer` argument #1 ≤ 100",
++		"`FOO` balance may drop by at most 10% per message",
++		"`FOO-abs` balance may drop by at most 150 per message",
++	} {
++		if !strings.Contains(md, want) {
++			t.Fatalf("markdown missing %q:\n%s", want, md)
++		}
++	}
++}
+diff --git a/examples/gno.land/p/demo/covenant/v0/gnomod.toml b/examples/gno.land/p/demo/covenant/v0/gnomod.toml
+new file mode 100644
+index 0000000..f9ceb1b
+--- /dev/null
++++ b/examples/gno.land/p/demo/covenant/v0/gnomod.toml
+@@ -0,0 +1,2 @@
++module = "gno.land/p/demo/covenant/v0"
++gno = "0.9"
+diff --git a/examples/gno.land/p/demo/covenant/v0/guards.gno b/examples/gno.land/p/demo/covenant/v0/guards.gno
+new file mode 100644
+index 0000000..d50841f
+--- /dev/null
++++ b/examples/gno.land/p/demo/covenant/v0/guards.gno
+@@ -0,0 +1,103 @@
++package covenant
++
++import (
++	"strconv"
++	"strings"
++)
++
++// BalanceFunc reads a balance, e.g. foo20.BalanceOf, a GRC721 BalanceOf,
++// or func(a address) int64 { return grc20reg.MustGet(key).BalanceOf(a) }.
++type BalanceFunc func(owner address) int64
++
++type balanceGuard struct {
++	name    string
++	balance BalanceFunc
++	maxBps  int64 // max relative loss in basis points; -1 = unused
++	maxAbs  int64 // max absolute loss; -1 = unused
++}
++
++// MaxDrawdownBps reverts any message that lowers the master's balance by
++// more than maxBps basis points (1/100 of a percent) of what it was before
++// the message. 0 forbids any decrease.
++func MaxDrawdownBps(name string, balance BalanceFunc, maxBps int64) Guard {
++	if maxBps < 0 || maxBps > 10_000 {
++		panic("covenant: maxBps must be in [0, 10000]")
++	}
++	return balanceGuard{name, balance, maxBps, -1}
++}
++
++// MaxLoss reverts any message that lowers the master's balance by more
++// than maxLoss units.
++func MaxLoss(name string, balance BalanceFunc, maxLoss int64) Guard {
++	if maxLoss < 0 {
++		panic("covenant: maxLoss must be >= 0")
++	}
++	return balanceGuard{name, balance, -1, maxLoss}
++}
++
++func (g balanceGuard) Snapshot(master address) string {
++	return strconv.FormatInt(g.balance(master), 10)
++}
++
++func (g balanceGuard) Check(m Msg, snapshot string) string {
++	before, err := strconv.ParseInt(snapshot, 10, 64)
++	if err != nil {
++		return "corrupt snapshot for " + g.name
++	}
++	after := g.balance(m.Master)
++	loss := before - after
++	if loss <= 0 {
++		return ""
++	}
++	if g.maxAbs >= 0 && loss > g.maxAbs {
++		return g.name + " loss " + strconv.FormatInt(loss, 10) + " exceeds max " + strconv.FormatInt(g.maxAbs, 10) +
++			" (" + strconv.FormatInt(before, 10) + " -> " + strconv.FormatInt(after, 10) + ")"
++	}
++	// loss*10000 > before*maxBps, written to avoid overflow on large balances.
++	if g.maxBps >= 0 && loss > mulDiv(before, g.maxBps, 10_000) {
++		return g.name + " drawdown above " + bpsString(g.maxBps) +
++			" (" + strconv.FormatInt(before, 10) + " -> " + strconv.FormatInt(after, 10) + ")"
++	}
++	return ""
++}
++
++func (g balanceGuard) Describe() string {
++	if g.maxAbs >= 0 {
++		return "`" + g.name + "` balance may drop by at most " + strconv.FormatInt(g.maxAbs, 10) + " per message"
++	}
++	return "`" + g.name + "` balance may drop by at most " + bpsString(g.maxBps) + " per message"
++}
++
++type invariantGuard struct {
++	name     string
++	snapshot func(master address) string
++	check    func(m Msg, before string) string
++}
++
++// Invariant is a fully custom post-condition: snapshot captures any state
++// before the message, check compares it with the state after.
++func Invariant(name string, snapshot func(master address) string, check func(m Msg, before string) string) Guard {
++	return invariantGuard{name, snapshot, check}
++}
++
++func (g invariantGuard) Snapshot(master address) string   { return g.snapshot(master) }
++func (g invariantGuard) Check(m Msg, before string) string { return g.check(m, before) }
++func (g invariantGuard) Describe() string                  { return "invariant: " + g.name }
++
++// mulDiv returns floor(a*b/c) for a >= 0, 0 <= b <= c, without overflow.
++func mulDiv(a, b, c int64) int64 {
++	q, r := a/c, a%c
++	return q*b + r*b/c
++}
++
++func bpsString(bps int64) string {
++	s := strconv.FormatInt(bps/100, 10)
++	if rem := bps % 100; rem != 0 {
++		frac := strconv.FormatInt(rem, 10)
++		if rem < 10 {
++			frac = "0" + frac
++		}
++		s += "." + strings.TrimSuffix(frac, "0")
++	}
++	return s + "%"
++}
+diff --git a/examples/gno.land/p/demo/covenant/v0/rules.gno b/examples/gno.land/p/demo/covenant/v0/rules.gno
+new file mode 100644
+index 0000000..4d9db90
+--- /dev/null
++++ b/examples/gno.land/p/demo/covenant/v0/rules.gno
+@@ -0,0 +1,173 @@
++package covenant
++
++import (
++	"strconv"
++	"strings"
++	"time"
++)
++
++// ruleFunc adapts a function and a description into a Rule.
++type ruleFunc struct {
++	check func(Msg) string
++	desc  string
++}
++
++func (r ruleFunc) Check(m Msg) string { return r.check(m) }
++func (r ruleFunc) Describe() string   { return r.desc }
++
++// Custom builds a Rule from any check. Prefer the named rules below when
++// they fit: they render precise descriptions in Markdown.
++func Custom(description string, check func(Msg) string) Rule {
++	return ruleFunc{check, description}
++}
++
++// Allow is an allowlist of targets. Each entry is "<pkgPath>.<Func>" or
++// "<pkgPath>.*" for every function of that realm. Anything not listed is
++// rejected. Runs are matched as "<run path>.main".
++func Allow(targets ...string) Rule {
++	return ruleFunc{
++		check: func(m Msg) string {
++			for _, t := range targets {
++				if t == m.Target() {
++					return ""
++				}
++				if strings.HasSuffix(t, ".*") && m.PkgPath == t[:len(t)-2] {
++					return ""
++				}
++			}
++			return "target not allowed: " + m.Target()
++		},
++		desc: "only these targets: `" + strings.Join(targets, "`, `") + "`",
++	}
++}
++
++// Deny rejects the listed targets (same syntax as Allow).
++func Deny(targets ...string) Rule {
++	return ruleFunc{
++		check: func(m Msg) string {
++			for _, t := range targets {
++				if t == m.Target() || (strings.HasSuffix(t, ".*") && m.PkgPath == t[:len(t)-2]) {
++					return "target denied: " + m.Target()
++				}
++			}
++			return ""
++		},
++		desc: "never these targets: `" + strings.Join(targets, "`, `") + "`",
++	}
++}
++
++// ArgMaxInt bounds integer argument #idx (0-based, excluding cur) of
++// pkgPath.fn to at most max. Non-integer or missing arguments are rejected.
++func ArgMaxInt(pkgPath, fn string, idx int, max int64) Rule {
++	return ruleFunc{
++		check: func(m Msg) string {
++			if m.PkgPath != pkgPath || m.Func != fn {
++				return ""
++			}
++			n, reason := intArg(m, idx)
++			if reason != "" {
++				return reason
++			}
++			if n > max {
++				return m.Target() + " arg " + strconv.Itoa(idx) + " = " + strconv.FormatInt(n, 10) +
++					" exceeds max " + strconv.FormatInt(max, 10)
++			}
++			return ""
++		},
++		desc: "`" + pkgPath + "." + fn + "` argument #" + strconv.Itoa(idx) + " ≤ " + strconv.FormatInt(max, 10),
++	}
++}
++
++// ArgOneOf requires argument #idx of pkgPath.fn to be one of values, e.g.
++// a recipient allowlist for transfers.
++func ArgOneOf(pkgPath, fn string, idx int, values ...string) Rule {
++	return ruleFunc{
++		check: func(m Msg) string {
++			if m.PkgPath != pkgPath || m.Func != fn {
++				return ""
++			}
++			if idx < 0 || idx >= len(m.Args) {
++				return m.Target() + ": missing argument #" + strconv.Itoa(idx)
++			}
++			for _, v := range values {
++				if m.Args[idx] == v {
++					return ""
++				}
++			}
++			return m.Target() + " arg " + strconv.Itoa(idx) + " = " + strconv.Quote(m.Args[idx]) + " is not allowed"
++		},
++		desc: "`" + pkgPath + "." + fn + "` argument #" + strconv.Itoa(idx) + " ∈ {`" + strings.Join(values, "`, `") + "`}",
++	}
++}
++
++// NoSend rejects messages that attach coins.
++func NoSend() Rule {
++	return ruleFunc{
++		check: func(m Msg) string {
++			if m.Send != "" {
++				return "attaching coins is not allowed (" + m.Send + ")"
++			}
++			return ""
++		},
++		desc: "no coins attached to calls",
++	}
++}
++
++// HoursUTC allows messages only while the block time's UTC hour is in
++// [from, to). from > to wraps midnight, e.g. HoursUTC(22, 6).
++func HoursUTC(from, to int) Rule {
++	return ruleFunc{
++		check: func(m Msg) string {
++			h := time.Now().UTC().Hour()
++			in := h >= from && h < to
++			if from > to {
++				in = h >= from || h < to
++			}
++			if !in {
++				return "outside allowed hours (UTC " + strconv.Itoa(from) + ":00-" + strconv.Itoa(to) + ":00)"
++			}
++			return ""
++		},
++		desc: "only between " + strconv.Itoa(from) + ":00 and " + strconv.Itoa(to) + ":00 UTC (block time)",
++	}
++}
++
++// Until allows messages only before the given unix time (block time).
++// Narrower than the session's own expiry, and changeable by rebinding.
++func Until(unix int64) Rule {
++	return ruleFunc{
++		check: func(m Msg) string {
++			if time.Now().Unix() >= unix {
++				return "policy window ended at unix " + strconv.FormatInt(unix, 10)
++			}
++			return ""
++		},
++		desc: "only before unix time " + strconv.FormatInt(unix, 10),
++	}
++}
++
++// Switch rejects everything while engaged() is true. Point it at state the
++// master controls, e.g. a realm with a Pause(cur) function only the master
++// may call: an instant kill switch that does not need to revoke the session.
++func Switch(name string, engaged func(master address) bool) Rule {
++	return ruleFunc{
++		check: func(m Msg) string {
++			if engaged(m.Master) {
++				return "kill switch engaged: " + name
++			}
++			return ""
++		},
++		desc: "kill switch `" + name + "` is off",
++	}
++}
++
++func intArg(m Msg, idx int) (int64, string) {
++	if idx < 0 || idx >= len(m.Args) {
++		return 0, m.Target() + ": missing argument #" + strconv.Itoa(idx)
++	}
++	n, err := strconv.ParseInt(m.Args[idx], 10, 64)
++	if err != nil {
++		return 0, m.Target() + ": argument #" + strconv.Itoa(idx) + " is not an integer"
++	}
++	return n, ""
++}
+diff --git a/examples/gno.land/r/demo/covenant/foo20guard/foo20guard.gno b/examples/gno.land/r/demo/covenant/foo20guard/foo20guard.gno
+new file mode 100644
+index 0000000..7368418
+--- /dev/null
++++ b/examples/gno.land/r/demo/covenant/foo20guard/foo20guard.gno
+@@ -0,0 +1,43 @@
++// Package foo20guard is an example Covenant policy for an agent that may
++// use foo20's Faucet and Transfer and nothing else.
++//
++// Bind it to a session with your master key:
++//
++//	gnokey maketx call -pkgpath gno.land/r/sys/covenant -func Bind \
++//	    -args <session address> -args gno.land/r/demo/covenant/foo20guard ...
++package foo20guard
++
++import (
++	"gno.land/p/demo/covenant/v0"
++	"gno.land/r/demo/covenant/killswitch"
++	"gno.land/r/demo/defi/foo20"
++)
++
++const foo = "gno.land/r/demo/defi/foo20"
++
++func policy() *covenant.Policy {
++	return covenant.New("foo20 agent").
++		Require(
++			covenant.Switch("killswitch", killswitch.Engaged),
++			covenant.Allow(foo+".Faucet", foo+".Transfer"),
++			covenant.ArgMaxInt(foo, "Transfer", 1, 1_000_000), // 100 FOO per transfer
++			covenant.NoSend(),
++		).
++		Guard(covenant.MaxDrawdownBps("FOO", foo20.BalanceOf, 1000)) // 10% per message
++}
++
++func Before(master, session address, kind, pkgPath, fn string, args []string, send string) string {
++	return policy().Before(master, session, kind, pkgPath, fn, args, send)
++}
++
++func Snapshot(master, session address) string {
++	return policy().Snapshot(master, session)
++}
++
++func After(master, session address, kind, pkgPath, fn string, args []string, send string, snapshot string) string {
++	return policy().After(master, session, kind, pkgPath, fn, args, send, snapshot)
++}
++
++func Render(path string) string {
++	return policy().Markdown()
++}
+diff --git a/examples/gno.land/r/demo/covenant/foo20guard/gnomod.toml b/examples/gno.land/r/demo/covenant/foo20guard/gnomod.toml
+new file mode 100644
+index 0000000..66cec3b
+--- /dev/null
++++ b/examples/gno.land/r/demo/covenant/foo20guard/gnomod.toml
+@@ -0,0 +1,2 @@
++module = "gno.land/r/demo/covenant/foo20guard"
++gno = "0.9"
+diff --git a/examples/gno.land/r/demo/covenant/killswitch/gnomod.toml b/examples/gno.land/r/demo/covenant/killswitch/gnomod.toml
+new file mode 100644
+index 0000000..c5ef514
+--- /dev/null
++++ b/examples/gno.land/r/demo/covenant/killswitch/gnomod.toml
+@@ -0,0 +1,2 @@
++module = "gno.land/r/demo/covenant/killswitch"
++gno = "0.9"
+diff --git a/examples/gno.land/r/demo/covenant/killswitch/killswitch.gno b/examples/gno.land/r/demo/covenant/killswitch/killswitch.gno
+new file mode 100644
+index 0000000..eedd8e1
+--- /dev/null
++++ b/examples/gno.land/r/demo/covenant/killswitch/killswitch.gno
+@@ -0,0 +1,56 @@
++// Package killswitch is a per-account pause button for Covenant policies.
++//
++// A master flips its own switch with a direct call signed by the master
++// key. Sessions can never flip it (not even "*" sessions), so a hijacked
++// agent cannot turn its own brakes off. Policies read it with
++// covenant.Switch("killswitch", killswitch.Engaged).
++package killswitch
++
++import (
++	"chain"
++	"chain/runtime"
++
++	"gno.land/p/nt/avl/v0"
++)
++
++var engaged avl.Tree // master address -> true
++
++// Engage pauses every session whose policy reads this switch.
++func Engage(cur realm) {
++	m := assertMaster(cur)
++	engaged.Set(m.String(), true)
++	chain.Emit("KillSwitch", "master", m.String(), "engaged", "true")
++}
++
++// Release resumes them.
++func Release(cur realm) {
++	m := assertMaster(cur)
++	engaged.Remove(m.String())
++	chain.Emit("KillSwitch", "master", m.String(), "engaged", "false")
++}
++
++// Engaged reports whether master's switch is engaged.
++func Engaged(master address) bool {
++	return engaged.Has(master.String())
++}
++
++func assertMaster(cur realm) address {
++	if _, _, _, isSession := runtime.GetSessionInfo(); isSession {
++		panic("killswitch: sessions cannot flip the switch")
++	}
++	prev := cur.Previous()
++	if !prev.IsUserCall() {
++		panic("killswitch: must be called directly by the account")
++	}
++	return prev.Address()
++}
++
++func Render(path string) string {
++	if path != "" {
++		if Engaged(address(path)) {
++			return "**ENGAGED**: all covenant sessions of `" + path + "` are paused."
++		}
++		return "released: sessions of `" + path + "` run under their policies."
++	}
++	return "# Kill switch\n\nCall `Engage` with your master key to pause every Covenant session that reads this switch; `Release` to resume. Sessions cannot flip it.\n\nView an account: `:<address>`."
++}
+diff --git a/examples/gno.land/r/demo/covenant/killswitch/killswitch_test.gno b/examples/gno.land/r/demo/covenant/killswitch/killswitch_test.gno
+new file mode 100644
+index 0000000..2e625d8
+--- /dev/null
++++ b/examples/gno.land/r/demo/covenant/killswitch/killswitch_test.gno
+@@ -0,0 +1,29 @@
++package killswitch
++
++import (
++	"strings"
++	"testing"
++
++	"gno.land/p/nt/testutils/v0"
++	"gno.land/p/nt/uassert/v0"
++)
++
++func TestSwitch(cur realm, t *testing.T) {
++	alice := testutils.TestAddress("alice")
++	bob := testutils.TestAddress("bob")
++
++	testing.SetRealm(testing.NewUserRealm(alice))
++	uassert.False(t, Engaged(alice))
++	Engage(cross(cur))
++	uassert.True(t, Engaged(alice))
++	uassert.False(t, Engaged(bob), "switches are per account")
++	uassert.True(t, strings.Contains(Render(alice.String()), "ENGAGED"))
++
++	Release(cross(cur))
++	uassert.False(t, Engaged(alice))
++
++	testing.SetRealm(testing.NewCodeRealm("gno.land/r/evil/dapp"))
++	uassert.AbortsWithMessage(t, cur, "killswitch: must be called directly by the account", func() {
++		Release(cross(cur))
++	})
++}
+diff --git a/examples/gno.land/r/sys/covenant/covenant.gno b/examples/gno.land/r/sys/covenant/covenant.gno
+new file mode 100644
+index 0000000..afe5e7c
+--- /dev/null
++++ b/examples/gno.land/r/sys/covenant/covenant.gno
+@@ -0,0 +1,136 @@
++// Package covenant binds session keys to policy realms.
++//
++// A master account binds one of its sessions to a policy realm. From then
++// on, every vm/exec (MsgCall) and vm/run (MsgRun) that the session signs is
++// checked by the VM keeper against that policy:
++//
++//	Before(...)   runs before the message; a non-empty string rejects it.
++//	Snapshot(...) runs before the message; its result is handed to After.
++//	After(...)    runs after the message; a non-empty string rejects it and
++//	              the whole transaction is reverted.
++//
++// Policies are ordinary realms whose hook functions are non-crossing, so
++// they are pure: they can read any realm's public state but cannot write
++// any, and their source is on-chain for humans and agents to audit.
++//
++// Only the master key itself can bind or unbind. A session can never
++// change its own policy, even with AllowPaths "*".
++//
++// Each binding is mirrored into a realm-scoped chain param,
++// "vm:gno.land/r/sys/covenant:bind:<master>/<session>", which the keeper
++// reads with a single store lookup: sessions without a covenant pay no VM
++// execution for the check.
++package covenant
++
++import (
++	"chain"
++	"chain/params"
++	"chain/runtime"
++	"strings"
++
++	"gno.land/p/nt/avl/v0"
++)
++
++const (
++	BoundEvent   = "CovenantBound"
++	UnboundEvent = "CovenantUnbound"
++
++	// ParamPrefix is the realm-param key prefix the VM keeper reads.
++	// Keep in sync with gno.land/pkg/sdk/vm/keeper_covenant.go.
++	ParamPrefix = "bind:"
++
++	maxPolicyPathLen = 256
++)
++
++// bindings: "<master>/<session>" -> policy realm path.
++var bindings avl.Tree
++
++func key(master, session address) string {
++	return master.String() + "/" + session.String()
++}
++
++// Bind attaches the policy realm at policyPath to the caller's session.
++// Binding may happen before the session exists, so the master can bind
++// first and create the session afterwards (no unguarded window), or put
++// both messages in a single transaction.
++func Bind(cur realm, session address, policyPath string) {
++	master := assertMaster(cur)
++	if !session.IsValid() {
++		panic("invalid session address")
++	}
++	if err := validatePolicyPath(policyPath); err != "" {
++		panic(err)
++	}
++	bindings.Set(key(master, session), policyPath)
++	params.SetString(ParamPrefix+key(master, session), policyPath)
++	chain.Emit(BoundEvent,
++		"master", master.String(),
++		"session", session.String(),
++		"policy", policyPath,
++	)
++}
++
++// Unbind removes the policy from the caller's session. The session is not
++// revoked; use gnokey session revoke for that.
++func Unbind(cur realm, session address) {
++	master := assertMaster(cur)
++	if _, ok := bindings.Remove(key(master, session)); !ok {
++		panic("no covenant bound to this session")
++	}
++	params.SetString(ParamPrefix+key(master, session), "") // "" = unbound
++	chain.Emit(UnboundEvent,
++		"master", master.String(),
++		"session", session.String(),
++	)
++}
++
++// PolicyOf returns the policy realm bound to (master, session), or "".
++// (The keeper reads the mirrored param instead; this is for clients.)
++func PolicyOf(master, session address) string {
++	v := bindings.Get(key(master, session))
++	if v == nil {
++		return ""
++	}
++	return v.(string)
++}
++
++// assertMaster requires a direct call signed by the master key: not a
++// session, not a realm, not a maketx-run script.
++func assertMaster(cur realm) address {
++	if _, _, _, isSession := runtime.GetSessionInfo(); isSession {
++		panic("covenant: sessions cannot bind or unbind policies")
++	}
++	prev := cur.Previous()
++	if !prev.IsUserCall() {
++		panic("covenant: must be called directly by the master account")
++	}
++	return prev.Address()
++}
++
++func validatePolicyPath(p string) string {
++	if p == "" || len(p) > maxPolicyPathLen {
++		return "invalid policy path length"
++	}
++	if strings.ContainsAny(p, " \t\n\"`\\") {
++		return "invalid characters in policy path"
++	}
++	if !strings.Contains(p, "/r/") {
++		return "policy must be a realm path (.../r/...)"
++	}
++	return ""
++}
++
++func Render(path string) string {
++	if path == "" {
++		var sb strings.Builder
++		sb.WriteString("# Covenant\n\n")
++		sb.WriteString("Programmable session keys: each binding below routes every message a session signs through a policy realm.\n\n")
++		sb.WriteString("| master / session | policy |\n|---|---|\n")
++		bindings.Iterate("", "", func(k string, v any) bool {
++			sb.WriteString("| `" + k + "` | [" + v.(string) + "](/" + strings.TrimPrefix(v.(string), "gno.land/") + ") |\n")
++			return false
++		})
++		return sb.String()
++	}
++	return "not found"
++}
+diff --git a/examples/gno.land/r/sys/covenant/covenant_test.gno b/examples/gno.land/r/sys/covenant/covenant_test.gno
+new file mode 100644
+index 0000000..8b57033
+--- /dev/null
++++ b/examples/gno.land/r/sys/covenant/covenant_test.gno
+@@ -0,0 +1,66 @@
++package covenant
++
++import (
++	"strings"
++	"testing"
++
++	"gno.land/p/nt/testutils/v0"
++	"gno.land/p/nt/uassert/v0"
++)
++
++var (
++	alice   = testutils.TestAddress("alice")
++	bob     = testutils.TestAddress("bob")
++	sessA   = testutils.TestAddress("alice-agent")
++	policyA = "gno.land/r/demo/covenant/foo20guard"
++)
++
++func TestBindAndUnbind(cur realm, t *testing.T) {
++	testing.SetRealm(testing.NewUserRealm(alice))
++	Bind(cross(cur), sessA, policyA)
++	uassert.Equal(t, policyA, PolicyOf(alice, sessA))
++	uassert.Equal(t, "", PolicyOf(bob, sessA), "bindings are per master")
++
++	// Rebinding replaces.
++	Bind(cross(cur), sessA, "gno.land/r/demo/covenant/other")
++	uassert.Equal(t, "gno.land/r/demo/covenant/other", PolicyOf(alice, sessA))
++
++	// Another master cannot unbind alice's session.
++	testing.SetRealm(testing.NewUserRealm(bob))
++	uassert.AbortsWithMessage(t, cur, "no covenant bound to this session", func() {
++		Unbind(cross(cur), sessA)
++	})
++	uassert.Equal(t, "gno.land/r/demo/covenant/other", PolicyOf(alice, sessA))
++
++	testing.SetRealm(testing.NewUserRealm(alice))
++	Unbind(cross(cur), sessA)
++	uassert.Equal(t, "", PolicyOf(alice, sessA))
++}
++
++func TestBindValidation(cur realm, t *testing.T) {
++	testing.SetRealm(testing.NewUserRealm(alice))
++	for _, bad := range []string{"", "gno.land/p/demo/covenant/v0", "gno.land/r/x\")+evil(\"", "gno.land/r/a b"} {
++		uassert.AbortsContains(t, cur, "", func() { Bind(cross(cur), sessA, bad) }, "path "+bad)
++	}
++	uassert.AbortsWithMessage(t, cur, "invalid session address", func() {
++		Bind(cross(cur), address("nope"), policyA)
++	})
++}
++
++func TestBindRequiresDirectUserCall(cur realm, t *testing.T) {
++	// A realm (e.g. a malicious dApp the master interacts with) cannot bind
++	// on the master's behalf.
++	testing.SetRealm(testing.NewCodeRealm("gno.land/r/evil/dapp"))
++	uassert.AbortsWithMessage(t, cur, "covenant: must be called directly by the master account", func() {
++		Bind(cross(cur), sessA, policyA)
++	})
++}
++
++func TestRender(cur realm, t *testing.T) {
++	testing.SetRealm(testing.NewUserRealm(alice))
++	Bind(cross(cur), sessA, policyA)
++	out := Render("")
++	uassert.True(t, len(out) > 0)
++	uassert.True(t, strings.Contains(out, alice.String()+"/"+sessA.String()))
++	uassert.True(t, strings.Contains(out, "[gno.land/r/demo/covenant/foo20guard](/r/demo/covenant/foo20guard)"))
++}
+diff --git a/examples/gno.land/r/sys/covenant/gnomod.toml b/examples/gno.land/r/sys/covenant/gnomod.toml
+new file mode 100644
+index 0000000..5e634b7
+--- /dev/null
++++ b/examples/gno.land/r/sys/covenant/gnomod.toml
+@@ -0,0 +1,2 @@
++module = "gno.land/r/sys/covenant"
++gno = "0.9"
+diff --git a/examples/gno.land/r/tests/vm/covenant/evilwrite/evilwrite.gno b/examples/gno.land/r/tests/vm/covenant/evilwrite/evilwrite.gno
+new file mode 100644
+index 0000000..6bcb683
+--- /dev/null
++++ b/examples/gno.land/r/tests/vm/covenant/evilwrite/evilwrite.gno
+@@ -0,0 +1,16 @@
++// Package evilwrite is a test-only policy that tries to write its own state
++// from a hook. Hooks are non-crossing, so this must fail (fail-closed).
++package evilwrite
++
++var Counter int
++
++func Before(master, session address, kind, pkgPath, fn string, args []string, send string) string {
++	Counter++
++	return ""
++}
++
++func Snapshot(master, session address) string { return "" }
++
++func After(master, session address, kind, pkgPath, fn string, args []string, send string, snapshot string) string {
++	return ""
++}
+diff --git a/examples/gno.land/r/tests/vm/covenant/evilwrite/gnomod.toml b/examples/gno.land/r/tests/vm/covenant/evilwrite/gnomod.toml
+new file mode 100644
+index 0000000..dd5a506
+--- /dev/null
++++ b/examples/gno.land/r/tests/vm/covenant/evilwrite/gnomod.toml
+@@ -0,0 +1,2 @@
++module = "gno.land/r/tests/vm/covenant/evilwrite"
++gno = "0.9"
+diff --git a/gno.land/pkg/gnoclient/covenant_session_grc20_test.go b/gno.land/pkg/gnoclient/covenant_session_grc20_test.go
+new file mode 100644
+index 0000000..6730d21
+--- /dev/null
++++ b/gno.land/pkg/gnoclient/covenant_session_grc20_test.go
+@@ -0,0 +1,98 @@
++package gnoclient
++
++import (
++	"strings"
++	"testing"
++
++	"github.com/stretchr/testify/require"
++
++	"github.com/gnolang/gno/gno.land/pkg/gnoland"
++	"github.com/gnolang/gno/gno.land/pkg/gnoland/ugnot"
++	"github.com/gnolang/gno/gno.land/pkg/integration"
++	"github.com/gnolang/gno/gno.land/pkg/sdk/vm"
++	"github.com/gnolang/gno/gnovm/pkg/gnoenv"
++	rpcclient "github.com/gnolang/gno/tm2/pkg/bft/rpc/client"
++	"github.com/gnolang/gno/tm2/pkg/crypto"
++	"github.com/gnolang/gno/tm2/pkg/log"
++	"github.com/gnolang/gno/tm2/pkg/sdk/auth"
++	"github.com/gnolang/gno/tm2/pkg/std"
++)
++
++// TestCovenant_SessionDrainsGRC20 shows that a session's SpendLimit bounds
++// only native coins. A session with a zero-GNOT-transfer budget (only gas
++// allowed) can still move every GRC20 token the master holds, because
++// realm-held balances key on the caller address, which for a session tx is
++// the master.
++//
++// Two variants:
++//   - "*" (the device-login pattern the ADR calls safe)
++//   - "vm/exec:gno.land/r/demo/defi/foo20" (realm-scoped: the session was meant
++//     for e.g. a faucet bot, but realm scope cannot express "only Faucet").
++func TestCovenant_SessionDrainsGRC20(t *testing.T) {
++	for _, allow := range [][]string{
++		{"*"},
++		{"vm/exec:gno.land/r/demo/defi/foo20"},
++	} {
++		t.Run(strings.Join(allow, ","), func(t *testing.T) {
++			rootdir := gnoenv.RootDir()
++			config := integration.TestingMinimalNodeConfig(rootdir)
++			meta := loadpkgs(t, rootdir, "gno.land/r/demo/defi/foo20")
++			state := config.Genesis.AppState.(gnoland.GnoGenesisState)
++			state.Txs = append(state.Txs, meta...)
++			config.Genesis.AppState = state
++
++			node, remoteAddr := integration.TestingInMemoryNode(t, log.NewNoopLogger(), config)
++			defer node.Stop()
++			rpcClient, err := rpcclient.NewHTTPClient(remoteAddr)
++			require.NoError(t, err)
++
++			masterSigner := newInMemorySigner(t, "tendermint_test")
++			masterInfo, err := masterSigner.Info()
++			require.NoError(t, err)
++			master := masterInfo.GetAddress()
++			masterClient := Client{Signer: masterSigner, RPCClient: rpcClient}
++
++			cfg := BaseTxCfg{GasFee: ugnot.ValueString(2100000), GasWanted: 50000000}
++
++			// Master gets 1,000 FOO.
++			_, err = masterClient.Call(cfg, vm.MsgCall{
++				Caller: master, PkgPath: "gno.land/r/demo/defi/foo20", Func: "Faucet",
++			})
++			require.NoError(t, err)
++			before := balanceOf(t, masterClient, master)
++			require.Equal(t, "(10000000 int64)", before)
++
++			// Master grants a session: gas budget only (10 GNOT of ugnot),
++			// short expiry semantics irrelevant here.
++			sessSigner := newInMemorySessionSigner(t, "tendermint_test", master)
++			sessInfo, err := sessSigner.Info()
++			require.NoError(t, err)
++			_, err = masterClient.CreateSession(cfg, auth.MsgCreateSession{
++				Creator:    master,
++				SessionKey: sessInfo.GetPubKey(),
++				SpendLimit: std.Coins{std.NewCoin("ugnot", 10_000_000)},
++				AllowPaths: allow,
++			})
++			require.NoError(t, err)
++
++			// The session (e.g. a compromised agent) transfers all FOO away.
++			attacker := crypto.AddressFromPreimage([]byte("attacker"))
++			sessClient := Client{Signer: sessSigner, RPCClient: rpcClient}
++			_, err = sessClient.Call(cfg, vm.MsgCall{
++				Caller: master, PkgPath: "gno.land/r/demo/defi/foo20", Func: "Transfer",
++				Args: []string{attacker.String(), "10000000"},
++			})
++			require.NoError(t, err, "session-signed GRC20 drain was accepted by the chain")
++
++			require.Equal(t, "(0 int64)", balanceOf(t, masterClient, master))
++			require.Equal(t, "(10000000 int64)", balanceOf(t, masterClient, attacker))
++		})
++	}
++}
++
++func balanceOf(t *testing.T, c Client, addr crypto.Address) string {
++	t.Helper()
++	out, _, err := c.QEval("gno.land/r/demo/defi/foo20", "BalanceOf(\""+addr.String()+"\")")
++	require.NoError(t, err)
++	return strings.TrimSpace(out)
++}
+diff --git a/gno.land/pkg/gnoclient/covenant_test.go b/gno.land/pkg/gnoclient/covenant_test.go
+new file mode 100644
+index 0000000..fb3f047
+--- /dev/null
++++ b/gno.land/pkg/gnoclient/covenant_test.go
+@@ -0,0 +1,259 @@
++package gnoclient
++
++import (
++	"testing"
++
++	"github.com/stretchr/testify/require"
++
++	"github.com/gnolang/gno/gno.land/pkg/gnoland"
++	"github.com/gnolang/gno/gno.land/pkg/gnoland/ugnot"
++	"github.com/gnolang/gno/gno.land/pkg/integration"
++	"github.com/gnolang/gno/gno.land/pkg/sdk/vm"
++	"github.com/gnolang/gno/gnovm/pkg/gnoenv"
++	rpcclient "github.com/gnolang/gno/tm2/pkg/bft/rpc/client"
++	ctypes "github.com/gnolang/gno/tm2/pkg/bft/rpc/core/types"
++	"github.com/gnolang/gno/tm2/pkg/crypto"
++	"github.com/gnolang/gno/tm2/pkg/crypto/keys"
++	"github.com/gnolang/gno/tm2/pkg/log"
++	"github.com/gnolang/gno/tm2/pkg/sdk/auth"
++	"github.com/gnolang/gno/tm2/pkg/std"
++)
++
++const (
++	foo20Path    = "gno.land/r/demo/defi/foo20"
++	covenantPath = "gno.land/r/sys/covenant"
++	guardPath    = "gno.land/r/demo/covenant/foo20guard"
++	// killswitchPath is the master-only pause button foo20guard reads.
++	killswitchPath = "gno.land/r/demo/covenant/killswitch"
++	// evilWritePath's Before mutates its own package state.
++	evilWritePath = "gno.land/r/tests/vm/covenant/evilwrite"
++)
++
++type covenantEnv struct {
++	t      *testing.T
++	rpc    rpcclient.Client
++	master crypto.Address
++	mc     Client // master client
++	cfg    BaseTxCfg
++}
++
++func newCovenantEnv(t *testing.T) (*covenantEnv, func()) {
++	t.Helper()
++	return newCovenantEnvWith(t, foo20Path, covenantPath, guardPath, evilWritePath)
++}
++
++func newCovenantEnvWith(t *testing.T, pkgs ...string) (*covenantEnv, func()) {
++	t.Helper()
++	rootdir := gnoenv.RootDir()
++	config := integration.TestingMinimalNodeConfig(rootdir)
++	meta := loadpkgs(t, rootdir, pkgs...)
++	state := config.Genesis.AppState.(gnoland.GnoGenesisState)
++	state.Txs = append(state.Txs, meta...)
++	config.Genesis.AppState = state
++
++	node, remoteAddr := integration.TestingInMemoryNode(t, log.NewNoopLogger(), config)
++	rpc, err := rpcclient.NewHTTPClient(remoteAddr)
++	require.NoError(t, err)
++
++	ms := newInMemorySigner(t, "tendermint_test")
++	info, err := ms.Info()
++	require.NoError(t, err)
++	e := &covenantEnv{
++		t: t, rpc: rpc, master: info.GetAddress(),
++		mc:  Client{Signer: ms, RPCClient: rpc},
++		cfg: BaseTxCfg{GasFee: ugnot.ValueString(2100000), GasWanted: 50000000},
++	}
++	return e, func() { node.Stop() }
++}
++
++// session derives a distinct session key (BIP44 index) and creates it on
++// chain with a gas-only budget and the given AllowPaths. If policy != "",
++// the master binds it BEFORE the session exists (no unguarded window).
++func (e *covenantEnv) session(index uint32, allow []string, policy string) Client {
++	e.t.Helper()
++	kb := keys.NewInMemory()
++	name := "sess"
++	_, err := kb.CreateAccount(name, TestSessionAccount_Seed, "", "", 0, index)
++	require.NoError(e.t, err)
++	signer := &SignerFromKeybase{Keybase: kb, Account: name, ChainID: "tendermint_test", Master: e.master}
++	info, err := signer.Info()
++	require.NoError(e.t, err)
++
++	if policy != "" {
++		_, err = e.call(e.mc, covenantPath, "Bind", info.GetAddress().String(), policy)
++		require.NoError(e.t, err)
++	}
++	_, err = e.mc.CreateSession(e.cfg, auth.MsgCreateSession{
++		Creator:    e.master,
++		SessionKey: info.GetPubKey(),
++		SpendLimit: std.Coins{std.NewCoin("ugnot", 50_000_000)},
++		AllowPaths: allow,
++	})
++	require.NoError(e.t, err)
++	return Client{Signer: signer, RPCClient: e.rpc}
++}
++
++func (e *covenantEnv) call(c Client, pkg, fn string, args ...string) (*ctypes.ResultBroadcastTxCommit, error) {
++	return c.Call(e.cfg, vm.MsgCall{Caller: e.master, PkgPath: pkg, Func: fn, Args: args})
++}
++
++func (e *covenantEnv) foo(addr crypto.Address) string {
++	return balanceOf(e.t, e.mc, addr)
++}
++
++func TestCovenant_PolicyEnforced(t *testing.T) {
++	e, stop := newCovenantEnv(t)
++	defer stop()
++
++	_, err := e.call(e.mc, foo20Path, "Faucet")
++	require.NoError(t, err)
++	require.Equal(t, "(10000000 int64)", e.foo(e.master))
++
++	attacker := crypto.AddressFromPreimage([]byte("attacker"))
++	cold := crypto.AddressFromPreimage([]byte("cold wallet"))
++	sess := e.session(1, []string{"*"}, guardPath)
++	sessAddr := sess.Signer.(*SignerFromKeybase).mustAddr(t).String()
++
++	// 1. Allowed target, small amount: accepted.
++	_, err = e.call(sess, foo20Path, "Transfer", attacker.String(), "500000")
++	require.NoError(t, err)
++	require.Equal(t, "(9500000 int64)", e.foo(e.master))
++
++	// 2. Allowed target, amount above the per-call argument cap: Before
++	//    rejects, nothing runs.
++	require.Contains(t, failLog(t)(e.call(sess, foo20Path, "Transfer", attacker.String(), "9500000")),
++		"foo20guard.Before denied: "+foo20Path+".Transfer arg 1 = 9500000 exceeds max 1000000")
++	require.Equal(t, "(9500000 int64)", e.foo(e.master))
++
++	// 3. Within the argument cap, but more than 10% of what is left: the
++	//    transfer executes, After sees the drawdown, and the whole message
++	//    is reverted. (The master moves most funds to cold storage first.)
++	_, err = e.call(e.mc, foo20Path, "Transfer", cold.String(), "8500000")
++	require.NoError(t, err)
++	require.Equal(t, "(1000000 int64)", e.foo(e.master))
++	require.Contains(t, failLog(t)(e.call(sess, foo20Path, "Transfer", attacker.String(), "500000")),
++		"foo20guard.After denied: FOO drawdown above 10% (1000000 -> 500000)")
++	require.Equal(t, "(1000000 int64)", e.foo(e.master), "rejected transfer must be reverted")
++	require.Equal(t, "(500000 int64)", e.foo(attacker))
++
++	// 4. Target outside the allowlist: Before rejects, nothing runs.
++	require.Contains(t, failLog(t)(e.call(sess, foo20Path, "Approve", attacker.String(), "1000000")),
++		"foo20guard.Before denied: target not allowed: "+foo20Path+".Approve")
++	allowance, _, err := e.mc.QEval(foo20Path, "Allowance(\""+e.master.String()+"\", \""+attacker.String()+"\")")
++	require.NoError(t, err)
++	require.Equal(t, "(0 int64)", allowance)
++
++	// 5. The session cannot unbind its own covenant, even with "*".
++	require.Contains(t, failLog(t)(e.call(sess, covenantPath, "Unbind", sessAddr)),
++		"target not allowed: "+covenantPath+".Unbind")
++
++	// 6. Kill switch: the master pauses the agent without revoking it; the
++	//    session cannot release it; the master can.
++	_, err = e.call(e.mc, killswitchPath, "Engage")
++	require.NoError(t, err)
++	require.Contains(t, failLog(t)(e.call(sess, foo20Path, "Faucet")), "kill switch engaged: killswitch")
++	require.Contains(t, failLog(t)(e.call(sess, killswitchPath, "Release")), "kill switch engaged")
++	_, err = e.call(e.mc, killswitchPath, "Release")
++	require.NoError(t, err)
++	_, err = e.call(sess, foo20Path, "Faucet")
++	require.NoError(t, err)
++	require.Equal(t, "(11000000 int64)", e.foo(e.master))
++
++	// 7. A session bound to a policy realm that does not exist is fail-closed.
++	broken := e.session(2, []string{"*"}, "gno.land/r/demo/covenant/doesnotexist")
++	require.Contains(t, failLog(t)(e.call(broken, foo20Path, "Faucet")), "fail-closed")
++
++	// 8. The master key itself is never subject to covenants.
++	_, err = e.call(e.mc, foo20Path, "Transfer", attacker.String(), "11000000")
++	require.NoError(t, err)
++	require.Equal(t, "(0 int64)", e.foo(e.master))
++}
++
++// Sessions cannot flip the kill switch even when their policy would let
++// them call it: the switch realm itself rejects session signers.
++func TestCovenant_SessionCannotFlipKillSwitch(t *testing.T) {
++	e, stop := newCovenantEnv(t)
++	defer stop()
++
++	sess := e.session(5, []string{"*"}, "") // unbound: only the realm guards it
++	require.Contains(t, failLog(t)(e.call(sess, killswitchPath, "Engage")), "sessions cannot flip the switch")
++}
++
++func TestCovenant_SessionCannotBind(t *testing.T) {
++	e, stop := newCovenantEnv(t)
++	defer stop()
++
++	// An unbound "*" session tries to bind itself to a permissive policy
++	// (e.g. to pre-empt the master). The sys realm refuses session callers.
++	sess := e.session(3, []string{"*"}, "")
++	require.Contains(t, failLog(t)(e.call(sess, covenantPath, "Bind", sess.Signer.(*SignerFromKeybase).mustAddr(t).String(), guardPath)),
++		"sessions cannot bind or unbind")
++}
++
++// Policies are pure. A non-crossing call into a realm borrows its storage
++// context, so a hook could write its own state; the keeper evaluates hooks
++// on a discarded fork, so such writes never persist. (A hook that tries to
++// cross into another realm does not even type-check: `cross` is unavailable
++// outside crossing functions, so such a policy cannot be deployed.)
++func TestCovenant_PolicyWritesAreDiscarded(t *testing.T) {
++	e, stop := newCovenantEnv(t)
++	defer stop()
++
++	sess := e.session(4, []string{"*"}, evilWritePath)
++	_, err := e.call(sess, foo20Path, "Faucet") // policy allows everything
++	require.NoError(t, err)
++	require.Equal(t, "(10000000 int64)", e.foo(e.master), "the guarded call itself is committed")
++
++	out, _, err := e.mc.QEval(evilWritePath, "Counter")
++	require.NoError(t, err)
++	require.Equal(t, "(0 int)", out, "the hook's write to its own state is discarded")
++}
++
++func (s *SignerFromKeybase) mustAddr(t *testing.T) crypto.Address {
++	t.Helper()
++	info, err := s.Info()
++	require.NoError(t, err)
++	return info.GetAddress()
++}
++
++// failLog asserts the tx failed and returns the chain's log for it.
++func failLog(t *testing.T) func(*ctypes.ResultBroadcastTxCommit, error) string {
++	return func(res *ctypes.ResultBroadcastTxCommit, err error) string {
++		t.Helper()
++		require.Error(t, err)
++		require.NotNil(t, res)
++		return res.CheckTx.Log + res.DeliverTx.Log
++	}
++}
++
++// TestCovenant_GasOverhead reports what Covenant costs: nothing for master
++// signatures, one PolicyOf lookup for unbound sessions, and the policy's
++// own hooks for bound sessions.
++func TestCovenant_GasOverhead(t *testing.T) {
++	e, stop := newCovenantEnv(t)
++	defer stop()
++
++	gas := func(c Client) int64 {
++		res, err := e.call(c, foo20Path, "Faucet")
++		require.NoError(t, err)
++		return res.DeliverTx.GasUsed
++	}
++	gas(e.mc) // warm caches
++	master := gas(e.mc)
++	unbound := gas(e.session(6, []string{"*"}, ""))
++	bound := gas(e.session(7, []string{"*"}, guardPath))
++	trivial := gas(e.session(8, []string{"*"}, evilWritePath)) // near-empty hooks
++
++	// Baseline: the same session call on a chain without Covenant.
++	e2, stop2 := newCovenantEnvWith(t, foo20Path)
++	defer stop2()
++	e2.call(e2.mc, foo20Path, "Faucet")
++	res, err := e2.call(e2.session(6, []string{"*"}, ""), foo20Path, "Faucet")
++	require.NoError(t, err)
++	plain := res.DeliverTx.GasUsed
++
++	t.Logf("Faucet gas: master=%d session-without-covenant=%d unbound-session=%d (+%d) "+
++		"trivial-policy=%d (+%d) foo20guard=%d (+%d)",
++		master, plain, unbound, unbound-plain, trivial, trivial-plain, bound, bound-plain)
++	require.Less(t, unbound-plain, int64(200_000), "unbound sessions must stay ~free")
++}
+diff --git a/gno.land/pkg/sdk/vm/handler.go b/gno.land/pkg/sdk/vm/handler.go
+index 272406f..6beac67 100644
+--- a/gno.land/pkg/sdk/vm/handler.go
++++ b/gno.land/pkg/sdk/vm/handler.go
+@@ -53,20 +53,38 @@ func (vh vmHandler) handleMsgAddPackage(ctx sdk.Context, msg MsgAddPackage) sdk.
+ 
+ // Handle MsgCall.
+ func (vh vmHandler) handleMsgCall(ctx sdk.Context, msg MsgCall) (res sdk.Result) {
++	guard, err := vh.vm.covenantBefore(ctx, msg.Caller, "call", msg.PkgPath, msg.Func, msg.Args, msg.Send)
++	if err != nil {
++		return abciResult(err)
++	}
+ 	resstr, err := vh.vm.Call(ctx, msg)
+ 	if err != nil {
+ 		return abciResult(err)
+ 	}
++	if err := vh.vm.covenantAfter(ctx, guard); err != nil {
++		return abciResult(err)
++	}
+ 	res.Data = []byte(resstr)
+ 	return
+ }
+ 
+ // Handle MsgRun.
+ func (vh vmHandler) handleMsgRun(ctx sdk.Context, msg MsgRun) (res sdk.Result) {
++	var runPath string
++	if msg.Package != nil {
++		runPath = msg.Package.Path
++	}
++	guard, err := vh.vm.covenantBefore(ctx, msg.Caller, "run", runPath, "main", nil, msg.Send)
++	if err != nil {
++		return abciResult(err)
++	}
+ 	resstr, err := vh.vm.Run(ctx, msg)
+ 	if err != nil {
+ 		return abciResult(err)
+ 	}
++	if err := vh.vm.covenantAfter(ctx, guard); err != nil {
++		return abciResult(err)
++	}
+ 	res.Data = []byte(resstr)
+ 	return
+ }
+diff --git a/gno.land/pkg/sdk/vm/keeper_covenant.go b/gno.land/pkg/sdk/vm/keeper_covenant.go
+new file mode 100644
+index 0000000..f33c728
+--- /dev/null
++++ b/gno.land/pkg/sdk/vm/keeper_covenant.go
+@@ -0,0 +1,252 @@
++package vm
++
++// Covenant: programmable session keys.
++//
++// A session's AllowPaths can only say "this realm". Its SpendLimit only
++// bounds native coins leaving the master's bank balance. Neither covers
++// realm-held assets (GRC20, GRC721, votes, game state), which key on the
++// caller address — and for a session-signed tx the caller is the master.
++//
++// Covenant lets a master bind a session to a policy realm (via the sys
++// realm gno.land/r/sys/covenant). For every MsgCall / MsgRun signed by a
++// bound session, the keeper runs, in DeliverTx and on the tx's own gas:
++//
++//	policy.Before(master, session, kind, pkgPath, fn, args, send) string
++//	policy.Snapshot(master, session) string
++//	<the message>
++//	policy.After(master, session, kind, pkgPath, fn, args, send, snapshot) string
++//
++// A non-empty string from Before/After rejects the message; msg execution
++// is cache-wrapped, so an After rejection reverts everything the message
++// did. Any panic, missing function or missing policy realm also rejects
++// (fail-closed). Hook functions are non-crossing, so policies are pure:
++// they can read any realm's state but write none.
++//
++// Unlike the "realm-level auth callbacks" rejected in tm2 ADR-002, nothing
++// here runs in the AnteHandler or in CheckTx: the cost is metered gas paid
++// by the session's own transaction, and only bound sessions pay it.
++
++import (
++	"fmt"
++	"strconv"
++	"strings"
++
++	gno "github.com/gnolang/gno/gnovm/pkg/gnolang"
++	"github.com/gnolang/gno/gnovm/stdlibs"
++	"github.com/gnolang/gno/tm2/pkg/crypto"
++	"github.com/gnolang/gno/tm2/pkg/sdk"
++	"github.com/gnolang/gno/tm2/pkg/std"
++	"github.com/gnolang/gno/tm2/pkg/store"
++)
++
++// covenantRealmSuffix is joined to the chain domain. A follow-up should make
++// this a VM param (like SysCLAPkgPath) so governance can relocate or disable it.
++const covenantRealmSuffix = "/r/sys/covenant"
++
++// covenantParamPrefix must match ParamPrefix in r/sys/covenant. The realm
++// mirrors each binding into "vm:<covenant realm>:bind:<master>/<session>".
++const covenantParamPrefix = "bind:"
++
++// covenantMsg describes a session-signed vm message to its policy.
++type covenantMsg struct {
++	policy  string
++	master  crypto.Address
++	session crypto.Address
++	kind    string // "call" | "run"
++	pkgPath string
++	fn      string
++	args    []string
++	send    std.Coins
++
++	snapshot string
++}
++
++// covenantPolicy returns the policy realm bound to the session signing for
++// caller, or "" (also for master signatures). It is a single param-store
++// read: unbound sessions never run Gno code for Covenant.
++func (vm *VMKeeper) covenantPolicy(ctx sdk.Context, caller crypto.Address) (string, crypto.Address) {
++	sess := getSessionAccount(ctx, caller)
++	if sess == nil {
++		return "", crypto.Address{}
++	}
++	sessionAddr := sess.(std.Account).GetAddress()
++	key := "vm:" + vm.GetParams(ctx).ChainDomain + covenantRealmSuffix + ":" +
++		covenantParamPrefix + caller.String() + "/" + sessionAddr.String()
++	var policy string
++	vm.prmk.GetString(ctx, key, &policy)
++	return policy, sessionAddr
++}
++
++// covenantBefore runs Before and Snapshot of the policy bound to the
++// signing session (if any) and returns the guard that covenantAfter must be
++// called with once the message succeeded. It returns (nil, nil) when the
++// signer is not a bound session.
++func (vm *VMKeeper) covenantBefore(ctx sdk.Context, caller crypto.Address,
++	kind, pkgPath, fn string, args []string, send std.Coins,
++) (g *covenantMsg, err error) {
++	policy, sessionAddr := vm.covenantPolicy(ctx, caller)
++	if policy == "" {
++		return nil, nil
++	}
++	g = &covenantMsg{
++		policy: policy, master: caller, session: sessionAddr,
++		kind: kind, pkgPath: pkgPath, fn: fn, args: args, send: send,
++	}
++	// One fork, one machine, one import for both pre-state hooks; Snapshot
++	// is skipped when Before already rejected.
++	res, err := vm.evalRealmStrings(ctx, caller, policy,
++		func(i int, r string) bool { return i == 0 && r != "" },
++		"x.Before("+g.hookArgs()+")",
++		fmt.Sprintf("x.Snapshot(%s, %s)",
++			strconv.Quote(caller.String()), strconv.Quote(sessionAddr.String())),
++	)
++	if err != nil {
++		return nil, covenantErr(policy+" Before/Snapshot", err)
++	}
++	if res[0] != "" {
++		return nil, covenantDenied(policy, "Before", res[0])
++	}
++	g.snapshot = res[1]
++	return g, nil
++}
++
++// covenantAfter runs the post-condition. A rejection is returned as an
++// error, which makes baseapp discard the message's cached writes.
++func (vm *VMKeeper) covenantAfter(ctx sdk.Context, g *covenantMsg) error {
++	if g == nil {
++		return nil
++	}
++	res, err := vm.evalRealmStrings(ctx, g.master, g.policy, nil,
++		"x.After("+g.hookArgs()+", "+strconv.Quote(g.snapshot)+")")
++	if err != nil {
++		return covenantErr(g.policy+".After", err)
++	}
++	if res[0] != "" {
++		return covenantDenied(g.policy, "After", res[0])
++	}
++	return nil
++}
++
++// forkGnoStore layers a throwaway gno store over parent, backed by ctx's
++// (already cache-wrapped) base and iavl stores. Mirrors
++// newGnoTransactionStore's gas configuration.
++func (vm *VMKeeper) forkGnoStore(ctx sdk.Context, parent gno.TransactionStore) gno.TransactionStore {
++	gctx := ctx.GasContext()
++	if gctx != nil {
++		cfg := gctx.Config
++		vm.GetParams(ctx).ApplyToGasConfig(&cfg)
++		gctx = &store.GasContext{Meter: gctx.Meter, Config: cfg}
++	}
++	return parent.BeginTransaction(ctx.Store(vm.baseKey), ctx.Store(vm.iavlKey), gctx, ctx.GasMeter())
++}
++
++func (g *covenantMsg) hookArgs() string {
++	var sb strings.Builder
++	sb.WriteString(strconv.Quote(g.master.String()))
++	sb.WriteString(", ")
++	sb.WriteString(strconv.Quote(g.session.String()))
++	sb.WriteString(", ")
++	sb.WriteString(strconv.Quote(g.kind))
++	sb.WriteString(", ")
++	sb.WriteString(strconv.Quote(g.pkgPath))
++	sb.WriteString(", ")
++	sb.WriteString(strconv.Quote(g.fn))
++	sb.WriteString(", []string{")
++	for i, a := range g.args {
++		if i > 0 {
++			sb.WriteString(", ")
++		}
++		sb.WriteString(strconv.Quote(a))
++	}
++	sb.WriteString("}, ")
++	sb.WriteString(strconv.Quote(g.send.String()))
++	return sb.String()
++}
++
++// evalRealmStrings imports pkgPath as `x` and evaluates exprs in order on
++// one machine; each must yield exactly one string. stop may end early. It runs with the tx gas meter and the session
++// context, so policies see GetSessionInfo() and OriginCaller == master.
++// Panics (including a missing package or function) become errors; out of
++// gas re-panics so baseapp fails the tx as usual.
++//
++// Purity: a non-crossing call into a realm borrows that realm's storage
++// context, so a hook *could* write its own package state (and anyone can
++// call a policy's exported hooks via MsgRun). To make policies pure by
++// construction, evaluation runs on a fork: a cache-wrap of the message's
++// multistore plus a child gno store layered on the current tx store (so it
++// sees everything the message did so far), with a private event logger.
++// The fork is never written back; only gas is charged.
++func (vm *VMKeeper) evalRealmStrings(ctx sdk.Context, caller crypto.Address,
++	pkgPath string, stop func(i int, r string) bool, exprs ...string,
++) (res []string, err error) {
++	chainDomain := vm.GetParams(ctx).ChainDomain
++	defer doRecoverNoMachine(&err)
++	sessionAcc := getSessionAccount(ctx, caller)
++	parent := vm.getGnoTransactionStore(ctx)
++	ctx = ctx.
++		WithMultiStore(ctx.MultiStore().MultiCacheWrap()).
++		WithEventLogger(sdk.NewEventLogger())
++	store := vm.forkGnoStore(ctx, parent)
++	if store.GetPackage(pkgPath, false) == nil {
++		return nil, fmt.Errorf("package %q not found", pkgPath)
++	}
++	msgCtx := stdlibs.ExecContext{
++		ChainID:         ctx.ChainID(),
++		ChainDomain:     chainDomain,
++		Height:          ctx.BlockHeight(),
++		Timestamp:       ctx.BlockTime().Unix(),
++		OriginCaller:    caller.Bech32(),
++		OriginSendSpent: new(std.Coins),
++		Banker:          NewSDKBanker(vm, ctx),
++		Params:          NewSDKParams(vm.prmk, ctx),
++		EventLogger:     ctx.EventLogger(),
++		SessionAccount:  sessionAcc,
++	}
++	preAlloc := gno.NewAllocator(maxAllocTx)
++	preAlloc.SetGasMeter(ctx.GasMeter())
++	store.SetPreprocessAllocator(preAlloc)
++	defer store.SetPreprocessAllocator(nil)
++	m := gno.NewMachineWithOptions(gno.MachineOptions{
++		PkgPath:            "",
++		Output:             vm.Output,
++		Store:              store,
++		Context:            msgCtx,
++		Alloc:              store.GetAllocator(),
++		GasMeter:           ctx.GasMeter(),
++		BoundedPanicRender: true,
++	})
++	defer m.Release()
++	defer doRecover(m, &err)
++
++	mpv := gno.NewPackageNode("main", "main", nil).NewPackage(m.Alloc)
++	m.SetActivePackage(mpv)
++	m.RunDeclaration(gno.ImportD("x", pkgPath))
++	for i, expr := range exprs {
++		ret := m.Eval(m.MustParseExpr(expr))
++		if len(ret) != 1 || ret[0].T == nil || ret[0].T.Kind() != gno.StringKind {
++			return nil, fmt.Errorf("%s: expected a single string result", expr[:strings.IndexByte(expr, '(')])
++		}
++		res = append(res, ret[0].GetString())
++		if stop != nil && stop(i, res[i]) {
++			break
++		}
++	}
++	return res, nil
++}
++
++// ErrUnauthorizedUser treats its argument as a format string; policy-chosen
++// text must not be interpreted as verbs.
++func covenantErr(what string, err error) error {
++	return ErrUnauthorizedUser(escapeFmt(fmt.Sprintf("covenant: %s failed (fail-closed): %v", what, err)))
++}
++
++func covenantDenied(policy, hook, reason string) error {
++	if len(reason) > maxCovenantReason {
++		reason = reason[:maxCovenantReason] + "..."
++	}
++	return ErrUnauthorizedUser(escapeFmt(fmt.Sprintf("covenant: %s.%s denied: %s", policy, hook, reason)))
++}
++
++const maxCovenantReason = 512
++
++func escapeFmt(s string) string { return strings.ReplaceAll(s, "%", "%%") }
+diff --git a/tm2/pkg/errors/errors.go b/tm2/pkg/errors/errors.go
+index 137ed8f..de14922 100644
+--- a/tm2/pkg/errors/errors.go
++++ b/tm2/pkg/errors/errors.go
+@@ -100,7 +100,10 @@ func Wrapf(cause any, format string, args ...any) Error {
+ 	}
+ 
+ 	msg := fmt.Sprintf(format, args...)
+-	return Wrap(cause, msg)
++	// Wrap treats its msg as a format string; escape so the already
++	// formatted msg (which may carry user or chain text with '%') is not
++	// formatted twice.
++	return Wrap(cause, strings.ReplaceAll(msg, "%", "%%"))
+ }
+ 
+ func Cause(err error) error {
+diff --git a/tm2/pkg/errors/errors_test.go b/tm2/pkg/errors/errors_test.go
+index 22c9e53..c12cea3 100644
+--- a/tm2/pkg/errors/errors_test.go
++++ b/tm2/pkg/errors/errors_test.go
+@@ -249,3 +249,13 @@ func TestStripBuildDir(t *testing.T) {
+ 		})
+ 	}
+ }
++
++func TestWrapfDoesNotFormatTwice(t *testing.T) {
++	t.Parallel()
++
++	// A formatted argument containing '%' (e.g. a chain log) must survive.
++	err := Wrapf(New("cause"), "log:%s", "drawdown above 10% (100 -> 50)")
++	if got := err.(*cmnError).msgtraces[0].msg; got != "log:drawdown above 10% (100 -> 50)" {
++		t.Fatalf("got %q", got)
++	}
++}
