@@ -701,6 +701,79 @@ index 0000000..7368418
 +func Render(path string) string {
 +	return policy().Markdown()
 +}
+diff --git a/examples/gno.land/r/demo/covenant/foo20guard/foo20guard_test.gno b/examples/gno.land/r/demo/covenant/foo20guard/foo20guard_test.gno
+new file mode 100644
+index 0000000..aca8449
+--- /dev/null
++++ b/examples/gno.land/r/demo/covenant/foo20guard/foo20guard_test.gno
+@@ -0,0 +1,67 @@
++package foo20guard
++
++import (
++	"strings"
++	"testing"
++
++	"gno.land/p/nt/testutils/v0"
++	"gno.land/p/nt/uassert/v0"
++	"gno.land/r/demo/covenant/killswitch"
++)
++
++var (
++	master  = testutils.TestAddress("master")
++	session = testutils.TestAddress("session")
++	friend  = testutils.TestAddress("friend")
++)
++
++func before(fn string, args ...string) string {
++	return Before(master, session, "call", foo, fn, args, "")
++}
++
++func TestBeforeAllowlistAndCaps(t *testing.T) {
++	uassert.Equal(t, "", before("Faucet"))
++	uassert.Equal(t, "", before("Transfer", friend.String(), "1000000"))
++
++	for _, c := range []struct{ name, got, want string }{
++		{"cap", before("Transfer", friend.String(), "1000001"), "exceeds max 1000000"},
++		{"non-integer", before("Transfer", friend.String(), "1e9"), "is not an integer"},
++		{"hex", before("Transfer", friend.String(), "0x10"), "is not an integer"},
++		{"missing amount", before("Transfer", friend.String()), "missing argument #1"},
++		{"approve", before("Approve", friend.String(), "1"), "target not allowed"},
++		{"other realm", Before(master, session, "call", "gno.land/r/demo/defi/bar20", "Transfer", nil, ""), "target not allowed"},
++		{"prefix attack", Before(master, session, "call", foo+"x", "Faucet", nil, ""), "target not allowed"},
++		{"coins", Before(master, session, "call", foo, "Faucet", nil, "1ugnot"), "attaching coins"},
++		{"run", Before(master, session, "run", "gno.land/e/x/run", "main", nil, ""), "vm/run"},
++		{"kind", Before(master, session, "bank", foo, "Faucet", nil, ""), "unknown message kind"},
++	} {
++		if !strings.Contains(c.got, c.want) {
++			t.Errorf("%s: got %q, want it to contain %q", c.name, c.got, c.want)
++		}
++	}
++}
++
++func TestKillSwitch(cur realm, t *testing.T) {
++	testing.SetRealm(testing.NewUserRealm(master))
++	killswitch.Engage(cross(cur))
++	uassert.True(t, strings.Contains(before("Faucet"), "kill switch engaged"))
++	// Other accounts' sessions are unaffected.
++	uassert.Equal(t, "", Before(friend, session, "call", foo, "Faucet", nil, ""))
++	testing.SetRealm(testing.NewUserRealm(master))
++	killswitch.Release(cross(cur))
++	uassert.Equal(t, "", before("Faucet"))
++}
++
++func TestSnapshotAfterRoundTrip(t *testing.T) {
++	snap := Snapshot(master, session)
++	uassert.Equal(t, "", After(master, session, "call", foo, "Faucet", nil, "", snap))
++	r := After(master, session, "call", foo, "Faucet", nil, "", "garbage")
++	uassert.True(t, r != "", "corrupt snapshot must fail closed")
++}
++
++func TestRender(t *testing.T) {
++	md := Render("")
++	for _, want := range []string{"foo20 agent", foo + ".Faucet", "≤ 1000000", "FOO", "10%"} {
++		uassert.True(t, strings.Contains(md, want), "render missing "+want+":\n"+md)
++	}
++}
 diff --git a/examples/gno.land/r/demo/covenant/foo20guard/gnomod.toml b/examples/gno.land/r/demo/covenant/foo20guard/gnomod.toml
 new file mode 100644
 index 0000000..66cec3b
@@ -816,10 +889,10 @@ index 0000000..2e625d8
 +}
 diff --git a/examples/gno.land/r/sys/covenant/covenant.gno b/examples/gno.land/r/sys/covenant/covenant.gno
 new file mode 100644
-index 0000000..afe5e7c
+index 0000000..0f67baf
 --- /dev/null
 +++ b/examples/gno.land/r/sys/covenant/covenant.gno
-@@ -0,0 +1,136 @@
+@@ -0,0 +1,143 @@
 +// Package covenant binds session keys to policy realms.
 +//
 +// A master account binds one of its sessions to a policy realm. From then
@@ -933,11 +1006,18 @@ index 0000000..afe5e7c
 +	if p == "" || len(p) > maxPolicyPathLen {
 +		return "invalid policy path length"
 +	}
-+	if strings.ContainsAny(p, " \t\n\"`\\") {
-+		return "invalid characters in policy path"
++	if !strings.HasPrefix(p, runtime.ChainDomain()+"/r/") {
++		return "policy must be a realm path (" + runtime.ChainDomain() + "/r/...)"
 +	}
-+	if !strings.Contains(p, "/r/") {
-+		return "policy must be a realm path (.../r/...)"
++	for _, c := range p {
++		ok := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' ||
++			c == '_' || c == '-' || c == '.' || c == '/'
++		if !ok {
++			return "invalid characters in policy path"
++		}
++	}
++	if strings.Contains(p, "//") || strings.HasSuffix(p, "/") {
++		return "invalid policy path"
 +	}
 +	return ""
 +}
@@ -958,10 +1038,10 @@ index 0000000..afe5e7c
 +}
 diff --git a/examples/gno.land/r/sys/covenant/covenant_test.gno b/examples/gno.land/r/sys/covenant/covenant_test.gno
 new file mode 100644
-index 0000000..8b57033
+index 0000000..f5895be
 --- /dev/null
 +++ b/examples/gno.land/r/sys/covenant/covenant_test.gno
-@@ -0,0 +1,66 @@
+@@ -0,0 +1,67 @@
 +package covenant
 +
 +import (
@@ -1003,7 +1083,8 @@ index 0000000..8b57033
 +
 +func TestBindValidation(cur realm, t *testing.T) {
 +	testing.SetRealm(testing.NewUserRealm(alice))
-+	for _, bad := range []string{"", "gno.land/p/demo/covenant/v0", "gno.land/r/x\")+evil(\"", "gno.land/r/a b"} {
++	for _, bad := range []string{"", "gno.land/p/demo/covenant/v0", "gno.land/r/x\")+evil(\"", "gno.land/r/a b",
++		"gno.land/p/x/r/y", "evil.land/r/x", "gno.land/r/x|y", "gno.land/r/x](javascript:y)", "gno.land/r/x//y", "gno.land/r/x/"} {
 +		uassert.AbortsContains(t, cur, "", func() { Bind(cross(cur), sessA, bad) }, "path "+bad)
 +	}
 +	uassert.AbortsWithMessage(t, cur, "invalid session address", func() {
@@ -1035,6 +1116,35 @@ index 0000000..5e634b7
 +++ b/examples/gno.land/r/sys/covenant/gnomod.toml
 @@ -0,0 +1,2 @@
 +module = "gno.land/r/sys/covenant"
++gno = "0.9"
+diff --git a/examples/gno.land/r/tests/vm/covenant/echo/echo.gno b/examples/gno.land/r/tests/vm/covenant/echo/echo.gno
+new file mode 100644
+index 0000000..9a3bc94
+--- /dev/null
++++ b/examples/gno.land/r/tests/vm/covenant/echo/echo.gno
+@@ -0,0 +1,15 @@
++// Package echo is a test-only Covenant policy that rejects every message
++// and reports exactly what the keeper passed to Before.
++package echo
++
++import "strings"
++
++func Before(master, session address, kind, pkgPath, fn string, args []string, send string) string {
++	return "echo kind=" + kind + " path=" + pkgPath + " fn=" + fn + " args=[" + strings.Join(args, ",") + "] send=" + send
++}
++
++func Snapshot(master, session address) string { return "" }
++
++func After(master, session address, kind, pkgPath, fn string, args []string, send string, snapshot string) string {
++	return "unreachable"
++}
+diff --git a/examples/gno.land/r/tests/vm/covenant/echo/gnomod.toml b/examples/gno.land/r/tests/vm/covenant/echo/gnomod.toml
+new file mode 100644
+index 0000000..df09793
+--- /dev/null
++++ b/examples/gno.land/r/tests/vm/covenant/echo/gnomod.toml
+@@ -0,0 +1,2 @@
++module = "gno.land/r/tests/vm/covenant/echo"
 +gno = "0.9"
 diff --git a/examples/gno.land/r/tests/vm/covenant/evilwrite/evilwrite.gno b/examples/gno.land/r/tests/vm/covenant/evilwrite/evilwrite.gno
 new file mode 100644
@@ -1172,10 +1282,10 @@ index 0000000..6730d21
 +}
 diff --git a/gno.land/pkg/gnoclient/covenant_test.go b/gno.land/pkg/gnoclient/covenant_test.go
 new file mode 100644
-index 0000000..fb3f047
+index 0000000..10b4e4c
 --- /dev/null
 +++ b/gno.land/pkg/gnoclient/covenant_test.go
-@@ -0,0 +1,259 @@
+@@ -0,0 +1,337 @@
 +package gnoclient
 +
 +import (
@@ -1204,6 +1314,8 @@ index 0000000..fb3f047
 +	// killswitchPath is the master-only pause button foo20guard reads.
 +	killswitchPath = "gno.land/r/demo/covenant/killswitch"
 +	// evilWritePath's Before mutates its own package state.
++	// echoPath is a test-only policy that rejects and echoes its Before input.
++	echoPath = "gno.land/r/tests/vm/covenant/echo"
 +	evilWritePath = "gno.land/r/tests/vm/covenant/evilwrite"
 +)
 +
@@ -1217,7 +1329,7 @@ index 0000000..fb3f047
 +
 +func newCovenantEnv(t *testing.T) (*covenantEnv, func()) {
 +	t.Helper()
-+	return newCovenantEnvWith(t, foo20Path, covenantPath, guardPath, evilWritePath)
++	return newCovenantEnvWith(t, foo20Path, covenantPath, guardPath, evilWritePath, echoPath)
 +}
 +
 +func newCovenantEnvWith(t *testing.T, pkgs ...string) (*covenantEnv, func()) {
@@ -1435,11 +1547,87 @@ index 0000000..fb3f047
 +		master, plain, unbound, unbound-plain, trivial, trivial-plain, bound, bound-plain)
 +	require.Less(t, unbound-plain, int64(200_000), "unbound sessions must stay ~free")
 +}
++
++// A transaction is all-or-nothing: an allowed message followed by a denied
++// one reverts both.
++func TestCovenant_MultiMsgTxIsAtomic(t *testing.T) {
++	e, stop := newCovenantEnv(t)
++	defer stop()
++	_, err := e.call(e.mc, foo20Path, "Faucet")
++	require.NoError(t, err)
++	friend := crypto.AddressFromPreimage([]byte("friend"))
++	sess := e.session(1, []string{"*"}, guardPath)
++
++	ok := vm.MsgCall{Caller: e.master, PkgPath: foo20Path, Func: "Transfer", Args: []string{friend.String(), "100000"}}
++	bad := vm.MsgCall{Caller: e.master, PkgPath: foo20Path, Func: "Approve", Args: []string{friend.String(), "1"}}
++	require.Contains(t, failLog(t)(sess.Call(e.cfg, ok, bad)), "target not allowed: "+foo20Path+".Approve")
++	require.Equal(t, "(10000000 int64)", e.foo(e.master), "first message must be reverted")
++	require.Equal(t, "(0 int64)", e.foo(friend))
++
++	_, err = sess.Call(e.cfg, ok, ok)
++	require.NoError(t, err)
++	require.Equal(t, "(200000 int64)", e.foo(friend))
++}
++
++// vm/run is checked too: foo20guard denies scripts, and the policy sees the
++// path the keeper actually runs the script under, not the one in the message.
++func TestCovenant_Run(t *testing.T) {
++	e, stop := newCovenantEnv(t)
++	defer stop()
++	_, err := e.call(e.mc, foo20Path, "Faucet")
++	require.NoError(t, err)
++	attacker := crypto.AddressFromPreimage([]byte("attacker"))
++	script := func() vm.MsgRun {
++		return vm.MsgRun{Caller: e.master, Package: &std.MemPackage{Name: "main", Files: []*std.MemFile{{
++			Name: "main.gno",
++			Body: "package main\n\nimport \"" + foo20Path + "\"\n\nfunc main(cur realm) {\n\tfoo20.Transfer(cross(cur),\"" + attacker.String() + "\", 10000000)\n}\n",
++		}}}}
++	}
++
++	guarded := e.session(1, []string{"*"}, guardPath)
++	require.Contains(t, failLog(t)(guarded.Run(e.cfg, script())), "foo20guard.Before denied: vm/run")
++	require.Equal(t, "(0 int64)", e.foo(attacker))
++
++	echo := e.session(2, []string{"*"}, echoPath)
++	require.Contains(t, failLog(t)(echo.Run(e.cfg, script())),
++		"echo kind=run path=gno.land/e/"+e.master.String()+"/run fn=main args=[] send=")
++	require.Contains(t, failLog(t)(e.call(echo, foo20Path, "Transfer", attacker.String(), "5")),
++		"echo kind=call path="+foo20Path+" fn=Transfer args=["+attacker.String()+",5] send=")
++
++	// Without a covenant the same script drains the account (the bug).
++	plain := e.session(3, []string{"*"}, "")
++	_, err = plain.Run(e.cfg, script())
++	require.NoError(t, err)
++	require.Equal(t, "(10000000 int64)", e.foo(attacker))
++}
++
++// Bindings take effect on the next message: unbinding frees the session,
++// rebinding guards it again, and bindings are per (master, session).
++func TestCovenant_UnbindAndRebind(t *testing.T) {
++	e, stop := newCovenantEnv(t)
++	defer stop()
++	sess := e.session(1, []string{"*"}, echoPath)
++	sessAddr := sess.Signer.(*SignerFromKeybase).mustAddr(t).String()
++	other := e.session(2, []string{"*"}, "")
++
++	require.Contains(t, failLog(t)(e.call(sess, foo20Path, "Faucet")), "echo kind=call")
++	_, err := e.call(other, foo20Path, "Faucet")
++	require.NoError(t, err, "binding must not leak to other sessions")
++
++	_, err = e.call(e.mc, covenantPath, "Unbind", sessAddr)
++	require.NoError(t, err)
++	_, err = e.call(sess, foo20Path, "Faucet")
++	require.NoError(t, err, "unbound session is unconstrained again")
++
++	_, err = e.call(e.mc, covenantPath, "Bind", sessAddr, guardPath)
++	require.NoError(t, err)
++	require.Contains(t, failLog(t)(e.call(sess, foo20Path, "Approve", sessAddr, "1")), "foo20guard.Before denied")
++}
 diff --git a/gno.land/pkg/sdk/vm/handler.go b/gno.land/pkg/sdk/vm/handler.go
-index 272406f..6beac67 100644
+index 272406f..521466a 100644
 --- a/gno.land/pkg/sdk/vm/handler.go
 +++ b/gno.land/pkg/sdk/vm/handler.go
-@@ -53,20 +53,38 @@ func (vh vmHandler) handleMsgAddPackage(ctx sdk.Context, msg MsgAddPackage) sdk.
+@@ -53,20 +53,37 @@ func (vh vmHandler) handleMsgAddPackage(ctx sdk.Context, msg MsgAddPackage) sdk.
  
  // Handle MsgCall.
  func (vh vmHandler) handleMsgCall(ctx sdk.Context, msg MsgCall) (res sdk.Result) {
@@ -1460,10 +1648,9 @@ index 272406f..6beac67 100644
  
  // Handle MsgRun.
  func (vh vmHandler) handleMsgRun(ctx sdk.Context, msg MsgRun) (res sdk.Result) {
-+	var runPath string
-+	if msg.Package != nil {
-+		runPath = msg.Package.Path
-+	}
++	// The policy sees the path vm.Run will actually use (the message may
++	// carry "" for it; see MsgRun.ValidateBasic).
++	runPath := vh.vm.GetParams(ctx).ChainDomain + "/e/" + msg.Caller.String() + "/run"
 +	guard, err := vh.vm.covenantBefore(ctx, msg.Caller, "run", runPath, "main", nil, msg.Send)
 +	if err != nil {
 +		return abciResult(err)

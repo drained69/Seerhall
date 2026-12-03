@@ -105,6 +105,10 @@ What happens when a prompt-injected agent attacks (all from the live demo and te
 | No unguarded window | bind **before** creating the session (or in the same tx) | `newCovenantEnv.session` |
 | `After` rejection reverts the call | message execution is cache-wrapped | `PolicyEnforced` step 3 |
 | Policies are pure | hooks run on a discarded fork; `cross` is unusable in hooks | `TestCovenant_PolicyWritesAreDiscarded` |
+| Multi-message txs are all-or-nothing | every message is checked; one rejection reverts the whole tx | `TestCovenant_MultiMsgTxIsAtomic` |
+| `vm/run` scripts can't bypass it | runs go through the same hooks (denied by default), with the path the keeper actually uses | `TestCovenant_Run` |
+| Bindings are per session and take effect immediately | unbind frees, rebind guards, other sessions unaffected | `TestCovenant_UnbindAndRebind` |
+| Bindings can't be malformed | policy path must be `<chain domain>/r/...` with a strict charset | sys realm `TestBindValidation` |
 | Fail-closed | missing realm, missing hook, panic, wrong type or corrupt snapshot → reject | `PolicyEnforced` step 7, library tests |
 | Kill switch only flippable by owner | realm rejects session and realm callers | `TestCovenant_SessionCannotFlipKillSwitch` |
 | No cost for others | unbound session: 1 KV read (+59k gas, ~1%); master: 0 | `TestCovenant_GasOverhead` |
@@ -137,7 +141,7 @@ This clones `gnolang/gno` at the pinned commit (`UPSTREAM_COMMIT`), applies
 [`patches/covenant.patch`](patches/covenant.patch), and runs:
 
 - the Gno unit tests and lint for the library, sys realm and examples,
-- 6 end-to-end tests on an in-memory gno.land node,
+- 9 end-to-end tests on an in-memory gno.land node (the vulnerability repro plus Covenant),
 - the existing VM, session and gnoclient regression suites (`QUICK=1` skips these).
 
 ```bash
@@ -156,6 +160,10 @@ work there today. Wallets and agents can ask a policy before signing:
 ```bash
 NS=<your namespace> KEY=<your key> scripts/deploy-onyx.sh
 ```
+
+(`DRY_RUN=1` only writes the rewritten packages; the script checks that the
+packages it depends on, `p/nt/avl/v0` and `r/demo/defi/foo20`, exist on the
+target chain before deploying.)
 
 ```bash
 POLICY=gno.land/r/<ns>/covenant/foo20guard MASTER=g1... SESSION=g1... \

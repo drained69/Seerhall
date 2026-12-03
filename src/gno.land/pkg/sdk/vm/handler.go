@@ -70,10 +70,9 @@ func (vh vmHandler) handleMsgCall(ctx sdk.Context, msg MsgCall) (res sdk.Result)
 
 // Handle MsgRun.
 func (vh vmHandler) handleMsgRun(ctx sdk.Context, msg MsgRun) (res sdk.Result) {
-	var runPath string
-	if msg.Package != nil {
-		runPath = msg.Package.Path
-	}
+	// The policy sees the path vm.Run will actually use (the message may
+	// carry "" for it; see MsgRun.ValidateBasic).
+	runPath := vh.vm.GetParams(ctx).ChainDomain + "/e/" + msg.Caller.String() + "/run"
 	guard, err := vh.vm.covenantBefore(ctx, msg.Caller, "run", runPath, "main", nil, msg.Send)
 	if err != nil {
 		return abciResult(err)

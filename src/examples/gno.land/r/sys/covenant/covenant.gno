@@ -111,11 +111,18 @@ func validatePolicyPath(p string) string {
 	if p == "" || len(p) > maxPolicyPathLen {
 		return "invalid policy path length"
 	}
-	if strings.ContainsAny(p, " \t\n\"`\\") {
-		return "invalid characters in policy path"
+	if !strings.HasPrefix(p, runtime.ChainDomain()+"/r/") {
+		return "policy must be a realm path (" + runtime.ChainDomain() + "/r/...)"
 	}
-	if !strings.Contains(p, "/r/") {
-		return "policy must be a realm path (.../r/...)"
+	for _, c := range p {
+		ok := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' ||
+			c == '_' || c == '-' || c == '.' || c == '/'
+		if !ok {
+			return "invalid characters in policy path"
+		}
+	}
+	if strings.Contains(p, "//") || strings.HasSuffix(p, "/") {
+		return "invalid policy path"
 	}
 	return ""
 }

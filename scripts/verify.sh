@@ -35,6 +35,7 @@ echo "== Chain integration tests (in-memory node)"
 
 if [ "${QUICK:-}" = "" ]; then
   echo "== Regression suites (set QUICK=1 to skip)"
-  (cd gno.land && go test ./pkg/sdk/vm/ ./pkg/gnoland/ ./pkg/gnoclient/ -count=1)
+  (cd tm2 && go test ./pkg/errors/ ./pkg/sdk/... -count=1)
+  (cd gno.land && go test ./pkg/sdk/vm/ ./pkg/gnoland/ ./pkg/gnoclient/ ./pkg/keyscli/ ./pkg/integration/ -count=1 -timeout 60m)
 fi
 echo "== all Covenant checks passed"

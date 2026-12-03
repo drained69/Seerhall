@@ -39,7 +39,8 @@ func TestBindAndUnbind(cur realm, t *testing.T) {
 
 func TestBindValidation(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(alice))
-	for _, bad := range []string{"", "gno.land/p/demo/covenant/v0", "gno.land/r/x\")+evil(\"", "gno.land/r/a b"} {
+	for _, bad := range []string{"", "gno.land/p/demo/covenant/v0", "gno.land/r/x\")+evil(\"", "gno.land/r/a b",
+		"gno.land/p/x/r/y", "evil.land/r/x", "gno.land/r/x|y", "gno.land/r/x](javascript:y)", "gno.land/r/x//y", "gno.land/r/x/"} {
 		uassert.AbortsContains(t, cur, "", func() { Bind(cross(cur), sessA, bad) }, "path "+bad)
 	}
 	uassert.AbortsWithMessage(t, cur, "invalid session address", func() {

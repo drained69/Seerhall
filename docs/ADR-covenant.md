@@ -65,8 +65,9 @@ func Snapshot(master, session address) string
 func After(master, session address, kind, pkgPath, fn string, args []string, send string, snapshot string) string
 ```
 
-- `kind` is `"call"` or `"run"`; for runs, `pkgPath` is the run package
-  path and `fn` is `"main"`. `send` is the coin string (`""` if none).
+- `kind` is `"call"` or `"run"`; for runs, `pkgPath` is the path the
+  keeper runs the script under (`<domain>/e/<master>/run`, whatever the
+  message carried) and `fn` is `"main"`. `send` is the coin string (`""` if none).
 - An empty return value allows. Any other string rejects, and the string
   becomes the error the user sees, e.g. `covenant: gno.land/r/.../policy.After
   denied: FOO drawdown above 10% (1000000 -> 500000)`.
@@ -103,6 +104,7 @@ A master binding a session should leave them out of `AllowPaths`.
 - Binding may precede session creation. The master binds first, then
   creates the session (or sends both messages in one transaction), so
   there is no unguarded window.
+- `policyPath` must be `<chain domain>/r/...` using only `[A-Za-z0-9_./-]`.
 - Each binding is mirrored into a realm-scoped param
   `vm:gno.land/r/sys/covenant:bind:<master>/<session>`. The keeper reads it
   with a **single KV lookup**, so sessions without a covenant run no Gno
@@ -236,6 +238,6 @@ or agent can read on gno.land exactly what an agent is allowed to do.
 | `examples/gno.land/r/sys/covenant` | Bind / Unbind / PolicyOf / Render, param mirror |
 | `examples/gno.land/p/demo/covenant/v0` | policy library |
 | `examples/gno.land/r/demo/covenant/{foo20guard,killswitch}` | example policy, kill switch |
-| `examples/gno.land/r/tests/vm/covenant/evilwrite` | test-only policy that tries to write state |
+| `examples/gno.land/r/tests/vm/covenant/{evilwrite,echo}` | test-only policies: one tries to write state, one echoes its `Before` input |
 | `gno.land/pkg/gnoclient/covenant*_test.go` | the vulnerability repro and end-to-end tests on an in-memory node |
 | `tm2/pkg/errors/errors.go` | independent fix: `Wrapf` no longer formats its message twice (a `%` in a tx log printed as `%!(MISSING)` in gnokey) |

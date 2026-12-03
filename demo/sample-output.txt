@@ -1,3 +1,9 @@
+
+▶ Building gnoland and gnokey from the patched tree
+
+▶ Starting a local gno.land node (genesis deploys examples, incl. Covenant)
+✔ node up at tcp://127.0.0.1:26657
+
 Alice: g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5
 
 Agent session key: g1dag2p05ax7s2dvmj77j0tgfez4duspdyeh48pv

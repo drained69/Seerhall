@@ -26,6 +26,8 @@ const (
 	// killswitchPath is the master-only pause button foo20guard reads.
 	killswitchPath = "gno.land/r/demo/covenant/killswitch"
 	// evilWritePath's Before mutates its own package state.
+	// echoPath is a test-only policy that rejects and echoes its Before input.
+	echoPath = "gno.land/r/tests/vm/covenant/echo"
 	evilWritePath = "gno.land/r/tests/vm/covenant/evilwrite"
 )
 
@@ -39,7 +41,7 @@ type covenantEnv struct {
 
 func newCovenantEnv(t *testing.T) (*covenantEnv, func()) {
 	t.Helper()
-	return newCovenantEnvWith(t, foo20Path, covenantPath, guardPath, evilWritePath)
+	return newCovenantEnvWith(t, foo20Path, covenantPath, guardPath, evilWritePath, echoPath)
 }
 
 func newCovenantEnvWith(t *testing.T, pkgs ...string) (*covenantEnv, func()) {
@@ -256,4 +258,80 @@ func TestCovenant_GasOverhead(t *testing.T) {
 		"trivial-policy=%d (+%d) foo20guard=%d (+%d)",
 		master, plain, unbound, unbound-plain, trivial, trivial-plain, bound, bound-plain)
 	require.Less(t, unbound-plain, int64(200_000), "unbound sessions must stay ~free")
+}
+
+// A transaction is all-or-nothing: an allowed message followed by a denied
+// one reverts both.
+func TestCovenant_MultiMsgTxIsAtomic(t *testing.T) {
+	e, stop := newCovenantEnv(t)
+	defer stop()
+	_, err := e.call(e.mc, foo20Path, "Faucet")
+	require.NoError(t, err)
+	friend := crypto.AddressFromPreimage([]byte("friend"))
+	sess := e.session(1, []string{"*"}, guardPath)
+
+	ok := vm.MsgCall{Caller: e.master, PkgPath: foo20Path, Func: "Transfer", Args: []string{friend.String(), "100000"}}
+	bad := vm.MsgCall{Caller: e.master, PkgPath: foo20Path, Func: "Approve", Args: []string{friend.String(), "1"}}
+	require.Contains(t, failLog(t)(sess.Call(e.cfg, ok, bad)), "target not allowed: "+foo20Path+".Approve")
+	require.Equal(t, "(10000000 int64)", e.foo(e.master), "first message must be reverted")
+	require.Equal(t, "(0 int64)", e.foo(friend))
+
+	_, err = sess.Call(e.cfg, ok, ok)
+	require.NoError(t, err)
+	require.Equal(t, "(200000 int64)", e.foo(friend))
+}
+
+// vm/run is checked too: foo20guard denies scripts, and the policy sees the
+// path the keeper actually runs the script under, not the one in the message.
+func TestCovenant_Run(t *testing.T) {
+	e, stop := newCovenantEnv(t)
+	defer stop()
+	_, err := e.call(e.mc, foo20Path, "Faucet")
+	require.NoError(t, err)
+	attacker := crypto.AddressFromPreimage([]byte("attacker"))
+	script := func() vm.MsgRun {
+		return vm.MsgRun{Caller: e.master, Package: &std.MemPackage{Name: "main", Files: []*std.MemFile{{
+			Name: "main.gno",
+			Body: "package main\n\nimport \"" + foo20Path + "\"\n\nfunc main(cur realm) {\n\tfoo20.Transfer(cross(cur),\"" + attacker.String() + "\", 10000000)\n}\n",
+		}}}}
+	}
+
+	guarded := e.session(1, []string{"*"}, guardPath)
+	require.Contains(t, failLog(t)(guarded.Run(e.cfg, script())), "foo20guard.Before denied: vm/run")
+	require.Equal(t, "(0 int64)", e.foo(attacker))
+
+	echo := e.session(2, []string{"*"}, echoPath)
+	require.Contains(t, failLog(t)(echo.Run(e.cfg, script())),
+		"echo kind=run path=gno.land/e/"+e.master.String()+"/run fn=main args=[] send=")
+	require.Contains(t, failLog(t)(e.call(echo, foo20Path, "Transfer", attacker.String(), "5")),
+		"echo kind=call path="+foo20Path+" fn=Transfer args=["+attacker.String()+",5] send=")
+
+	// Without a covenant the same script drains the account (the bug).
+	plain := e.session(3, []string{"*"}, "")
+	_, err = plain.Run(e.cfg, script())
+	require.NoError(t, err)
+	require.Equal(t, "(10000000 int64)", e.foo(attacker))
+}
+
+// Bindings take effect on the next message: unbinding frees the session,
+// rebinding guards it again, and bindings are per (master, session).
+func TestCovenant_UnbindAndRebind(t *testing.T) {
+	e, stop := newCovenantEnv(t)
+	defer stop()
+	sess := e.session(1, []string{"*"}, echoPath)
+	sessAddr := sess.Signer.(*SignerFromKeybase).mustAddr(t).String()
+	other := e.session(2, []string{"*"}, "")
+
+	require.Contains(t, failLog(t)(e.call(sess, foo20Path, "Faucet")), "echo kind=call")
+	_, err := e.call(other, foo20Path, "Faucet")
+	require.NoError(t, err, "binding must not leak to other sessions")
+
+	_, err = e.call(e.mc, covenantPath, "Unbind", sessAddr)
+	require.NoError(t, err)
+	_, err = e.call(sess, foo20Path, "Faucet")
+	require.NoError(t, err, "unbound session is unconstrained again")
+
+	_, err = e.call(e.mc, covenantPath, "Bind", sessAddr, guardPath)
+	require.NoError(t, err)
+	require.Contains(t, failLog(t)(e.call(sess, foo20Path, "Approve", sessAddr, "1")), "foo20guard.Before denied")
 }

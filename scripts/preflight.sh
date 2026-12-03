@@ -7,7 +7,8 @@
 #   MASTER=g1... SESSION=g1... \
 #   scripts/preflight.sh <pkgpath> <func> [args...]
 #
-# Prints ALLOW, or DENY with the policy's reason, and exits 0/1.
+# Prints ALLOW, or DENY with the policy's reason, and exits 0/1 (2 if the
+# policy could not be evaluated, which a wallet must treat as DENY).
 # Only Before is evaluated here: After needs the post-state, which a
 # simulated transaction (gnokey ... -simulate only) provides on a patched
 # chain.
@@ -24,7 +25,12 @@ args=""
 for a in "$@"; do args="${args:+$args, }$(q "$a")"; done
 expr="Before($(q "$MASTER"), $(q "$SESSION"), \"call\", $(q "$PKG"), $(q "$FN"), []string{$args}, \"\")"
 
-out="$(gnokey query --remote "$REMOTE" vm/qeval --data "$POLICY.$expr" | sed -n 's/^data: //p')"
+if ! raw="$(gnokey query --remote "$REMOTE" vm/qeval --data "$POLICY.$expr" 2>&1)"; then
+  echo "ERROR could not evaluate $POLICY.Before on $REMOTE (treat as DENY):" >&2
+  echo "$raw" | head -5 >&2
+  exit 2
+fi
+out="$(printf '%s\n' "$raw" | sed -n 's/^data: //p')"
 case "$out" in
   '("" string)') echo "ALLOW $PKG.$FN"; exit 0 ;;
   *) echo "DENY  $PKG.$FN: $out"; exit 1 ;;

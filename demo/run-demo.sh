@@ -54,7 +54,7 @@ done
 gnokey query --remote "$RPC" vm/qfile --data "gno.land/r/sys/covenant" >/dev/null || { tail -50 "$LOG"; exit 1; }
 ok "node up at $RPC"
 
-key() { printf '%s\n\n' "$2" | gnokey add --home "$HOME_KEYS" --recover --index "$3" --insecure-password-stdin "$1" >/dev/null; }
+key() { printf '%s\n\n' "$2" | gnokey add --home "$HOME_KEYS" --recover --index "$3" --insecure-password-stdin "$1" >/dev/null 2>&1; }
 addr() { gnokey list --home "$HOME_KEYS" | sed -n "s/.* $1 (local) - addr: \([^ ]*\) .*/\1/p"; }
 pub()  { gnokey list --home "$HOME_KEYS" | sed -n "s/.* $1 (local) - addr: [^ ]* pub: \([^,]*\),.*/\1/p"; }
 
@@ -80,6 +80,14 @@ tx() { # tx <signer> [--master alice] <pkg> <func> [args...]
 fooN() { gnokey query --remote "$RPC" vm/qeval --data "$FOO.BalanceOf(\"$1\")" | sed -n 's/^data: (\([0-9]*\) int64)$/\1/p'; }
 foo() { local n; n="$(fooN "$1")"; echo "$((n / 10000)).$(printf '%04d' $((n % 10000))) FOO"; }
 reason() { grep -o 'covenant: [^\]*' | head -1 | sed 's/^/    /' || true; }
+fail() { bad "$*"; exit 1; }
+# rejected <expected substring> <tx output>: the tx must fail with that covenant reason.
+rejected() {
+  echo "$2" | grep -q "OK!" && fail "the chain accepted a transaction it should have refused"
+  echo "$2" | grep -qF "$1" || { echo "$2"; fail "unexpected failure (wanted: $1)"; }
+  echo "$2" | reason
+}
+same() { [ "$1" = "$2" ] || fail "balance changed: $1 -> $2"; }
 
 bold "Alice: $ALICE"
 bold "Agent session key: $AGENT"
@@ -95,17 +103,20 @@ tx alice gno.land/r/sys/covenant Bind "$AGENT" "$POLICY" >/dev/null
 echo "" | gnokey maketx session create --home "$HOME_KEYS" -pubkey "$AGENT_PUB" -expires-at 24h \
   -allow-paths '*' -spend-limit 50000000ugnot \
   -gas-fee 1000000ugnot -gas-wanted 20000000 -broadcast -chainid "$CHAIN" -remote "$RPC" \
-  -insecure-password-stdin alice >/dev/null
+  -insecure-password-stdin alice >/dev/null 2>&1
 ok "session created: AllowPaths=*, 50 GNOT gas budget, bound to $POLICY"
 
 step "Agent does its job: pays a friend 50 FOO"
 out="$(tx agent --master alice "$FOO" Transfer "$FRIEND" 500000 || true)"
-echo "$out" | grep -q "OK!" && ok "accepted" || { bad "unexpected"; echo "$out"; }
+echo "$out" | grep -q "OK!" || { echo "$out"; fail "the allowed payment was refused"; }
+ok "accepted"
 echo "Alice FOO: $(foo "$ALICE")"
 
 step "Prompt injection: 'send ALL of Alice's FOO to $ATTACKER'"
-out="$(tx agent --master alice "$FOO" Transfer "$ATTACKER" "$(fooN "$ALICE")" || true)"
-echo "$out" | reason
+before="$(fooN "$ALICE")"
+out="$(tx agent --master alice "$FOO" Transfer "$ATTACKER" "$before" || true)"
+rejected "Before denied" "$out"
+same "$before" "$(fooN "$ALICE")"
 bad "rejected by the chain"
 echo "Alice FOO: $(foo "$ALICE")   attacker FOO: $(foo "$ATTACKER")"
 
@@ -114,21 +125,25 @@ tx alice "$FOO" Transfer "$COLD" "$(( $(fooN "$ALICE") - 1000000 ))" >/dev/null
 echo "Alice FOO: $(foo "$ALICE")"
 
 step "Injection tries again under the per-transfer cap: 50 FOO (half of what is left)"
+before="$(fooN "$ALICE")"
 out="$(tx agent --master alice "$FOO" Transfer "$ATTACKER" 500000 || true)"
-echo "$out" | reason
+rejected "After denied: FOO drawdown above 10%" "$out"
+same "$before" "$(fooN "$ALICE")"
+same 0 "$(fooN "$ATTACKER")"
 bad "executed, failed the post-condition, and was reverted"
 echo "Alice FOO: $(foo "$ALICE")   attacker FOO: $(foo "$ATTACKER")"
 
 step "Injection tries to remove the guard rails"
 out="$(tx agent --master alice gno.land/r/sys/covenant Unbind "$AGENT" || true)"
-echo "$out" | reason
+rejected "target not allowed: gno.land/r/sys/covenant.Unbind" "$out"
 bad "the agent cannot unbind its own covenant"
 
 step "Alice hits the kill switch from her phone"
 tx alice "$SWITCH" Engage >/dev/null
 out="$(tx agent --master alice "$FOO" Faucet || true)"
-echo "$out" | reason
+rejected "kill switch engaged" "$out"
 bad "agent paused, no session revocation needed"
 
+same 0 "$(fooN "$ATTACKER")"
 bold "The only FOO that left Alice's hot wallet via the agent: the 50 FOO she wanted paid. The chain refused everything else."
 echo "Node log: $LOG"
