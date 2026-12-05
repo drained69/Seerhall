@@ -91,28 +91,29 @@ Open the page:
 
 ## 5. Seed the tavern
 
-The commands below use these two shell variables:
+The commands below use these two shell variables (they work in both bash
+and zsh, the macOS default):
 
 ```bash
 export PKG=gno.land/r/<your g1 address>/seerhall/hall
 ```
 
 ```bash
-export NET="-gas-fee 1000000ugnot -gas-wanted 50000000 -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443"
+NET=(-gas-fee 1000000ugnot -gas-wanted 50000000 -broadcast -chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443)
 ```
 
 Ask a question: title, how it resolves, when forecasting closes, and from
 when the outcome can be reported (dates are UTC):
 
 ```bash
-gnokey maketx call -pkgpath $PKG -func Ask -args "Will Gno.land mainnet process 1M transactions in 2027?" -args "YES if the public explorer shows 1,000,000 total transactions before 2028-01-01 UTC." -args 2027-12-01 -args 2028-01-01 $NET seerhall-admin
+gnokey maketx call -pkgpath $PKG -func Ask -args "Will Gno.land mainnet process 1M transactions in 2027?" -args "YES if the public explorer shows 1,000,000 total transactions before 2028-01-01 UTC." -args 2027-12-01 -args 2028-01-01 "${NET[@]}" seerhall-admin
 ```
 
 Add two or three elders: people (or your own second and third keys) who will
 check disputes until players reach level 3:
 
 ```bash
-gnokey maketx call -pkgpath $PKG -func AddElder -args <elder g1 address> $NET seerhall-admin
+gnokey maketx call -pkgpath $PKG -func AddElder -args <elder g1 address> "${NET[@]}" seerhall-admin
 ```
 
 Every call prints `OK!` when it worked. You can do the same from the realm's
@@ -134,7 +135,7 @@ the windows, ask a demo question, and put the rules back. Shorten the
 challenge and vote windows to 2 minutes:
 
 ```bash
-gnokey maketx call -pkgpath $PKG -func SetParams -args 1000000 -args 120 -args 120 -args 2592000 -args 3 -args true $NET seerhall-admin
+gnokey maketx call -pkgpath $PKG -func SetParams -args 1000000 -args 120 -args 120 -args 2592000 -args 3 -args true "${NET[@]}" seerhall-admin
 ```
 
 Ask the demo question with close and resolve times a few minutes ahead, in
@@ -142,7 +143,7 @@ the form `2026-12-10T15:05:00Z`. Then restore the defaults (24 hours to
 challenge, 48 hours to vote):
 
 ```bash
-gnokey maketx call -pkgpath $PKG -func SetParams -args 1000000 -args 86400 -args 172800 -args 2592000 -args 3 -args true $NET seerhall-admin
+gnokey maketx call -pkgpath $PKG -func SetParams -args 1000000 -args 86400 -args 172800 -args 2592000 -args 3 -args true "${NET[@]}" seerhall-admin
 ```
 
 ## 8. Finish the submission
