@@ -9,6 +9,11 @@
 #   scripts/e2e.sh [path/to/gno] [path/to/bin]
 #     (defaults: .work/gno and .work/bin from scripts/setup.sh)
 set -euo pipefail
+# Needs bash 4.4+ (macOS ships 3.2: brew install bash).
+if [ "${BASH_VERSINFO[0]}" -lt 4 ] || { [ "${BASH_VERSINFO[0]}" = 4 ] && [ "${BASH_VERSINFO[1]}" -lt 4 ]; }; then
+  for b in /opt/homebrew/bin/bash /usr/local/bin/bash; do [ -x "$b" ] && exec "$b" "$0" "$@"; done
+  echo "this script needs bash 4.4 or newer (on macOS: brew install bash)" >&2; exit 1
+fi
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GNO="$(cd "${1:-$ROOT/.work/gno}" && pwd)"
@@ -114,7 +119,9 @@ gnoweb -remote 127.0.0.1:26657 -chainid "$CHAIN" -bind 127.0.0.1:8888 >"$WORK/gn
 pids+=($!)
 for _ in $(seq 1 60); do curl -sf http://127.0.0.1:8888/ >/dev/null && break; sleep 1; done
 mkdir -p "$SHOTS"
-browser() { ONLY="$1" BASE="http://127.0.0.1:8888/r/$KEEPER/seerhall/hall" ALICE="${A[alice]}" SHOTS="$SHOTS" \
+if node -e "require('playwright')" >/dev/null 2>&1; then HAVE_BROWSER=1; else HAVE_BROWSER=; fi
+browser() { [ -n "$HAVE_BROWSER" ] || { echo "  (browser check skipped: Node.js with Playwright is not installed)"; return; }
+  ONLY="$1" BASE="http://127.0.0.1:8888/r/$KEEPER/seerhall/hall" ALICE="${A[alice]}" SHOTS="$SHOTS" \
   node "$ROOT/scripts/browser-check.js" | sed 's/^/  /'; }
 
 # call <signer> <func> [args...]   (SEND=<ugnot> attaches coins)
@@ -139,13 +146,17 @@ refuse() {
 qeval()  { gnokey query -remote "$RPC" vm/qeval -data "$PKG.$1" | sed -n 's/^data: (\(.*\) [a-z0-9]*)$/\1/p' | sed 's/^"\(.*\)"$/\1/'; }
 render() { gnokey query -remote "$RPC" vm/qrender -data "$PKG:$1" | sed -n '/^data:/,$p'; }
 bal()    { gnokey query -remote "$RPC" bank/balances/"$1" | sed -n 's/^data: "\([0-9]*\)ugnot"$/\1/p'; }
-at()     { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }
+at()     { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ; }
 # The local node makes blocks only when there are transactions (Onyx makes
 # them continuously), so after waiting, a no-op tx moves the chain clock.
+# A block's time comes from the votes on the block before it, so the first
+# block after an idle wait can carry an old time: send two.
 waituntil() {
   while [ "$(date +%s)" -lt "$(($1 + 3))" ]; do sleep 1; done
-  echo "" | gnokey maketx send -home "$KEYS" -send 1ugnot -to "$KEEPER" -gas-fee ${FEE}ugnot -gas-wanted 2000000 \
-    -broadcast -chainid "$CHAIN" -remote "$RPC" -insecure-password-stdin keeper >/dev/null 2>&1
+  for _ in 1 2; do
+    echo "" | gnokey maketx send -home "$KEYS" -send 1ugnot -to "$KEEPER" -gas-fee ${FEE}ugnot -gas-wanted 2000000 \
+      -broadcast -chainid "$CHAIN" -remote "$RPC" -insecure-password-stdin keeper >/dev/null 2>&1
+  done
 }
 expect() { [ "$2" = "$3" ] || die "$1: expected '$3', got '$2'"; ok "$1 = $3"; }
 
@@ -201,7 +212,7 @@ refuse "parties to the dispute cannot judge it" reporter Vote 2 no
 refuse "forecasters cannot judge" seer Vote 2 no
 refuse "jurors need level 3" keeper Vote 2 no
 browser question-vote
-ok "the jury vote form renders in gnoweb with three choices"
+[ -z "$HAVE_BROWSER" ] || ok "the jury vote form renders in gnoweb with three choices"
 must elder1 Vote 2 no
 must elder2 Vote 2 no
 must elder3 Vote 2 yes
@@ -247,6 +258,6 @@ render "p/${A[alice]}" | grep -q "data:image/svg+xml;base64," && ok "alice's pag
 
 step "gnoweb in a browser"
 browser ""
-ok "pages render in gnoweb (screenshots in ${SHOTS#$ROOT/})"
+[ -z "$HAVE_BROWSER" ] || ok "pages render in gnoweb (screenshots in ${SHOTS#$ROOT/})"
 
 printf '\n\033[1;32mAll %d end-to-end checks passed.\033[0m\n' "$pass"

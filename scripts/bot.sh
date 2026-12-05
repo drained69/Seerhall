@@ -21,7 +21,7 @@ GAS_FEE="${GAS_FEE:-1000000ugnot}"
 home=()
 [ -z "${GNOKEY_HOME:-}" ] || home=(-home "$GNOKEY_HOME")
 
-ME="$(gnokey list "${home[@]}" | sed -n "s/.* $KEY ([a-z]*) - addr: \([^ ]*\) .*/\1/p" | head -1)"
+ME="$(gnokey list ${home[@]+"${home[@]}"} | sed -n "s/.* $KEY ([a-z]*) - addr: \([^ ]*\) .*/\1/p" | head -1)"
 [ -n "$ME" ] || { echo "key $KEY not found" >&2; exit 1; }
 
 qeval() { # prints the Go value of a qeval, unquoting strings
@@ -45,7 +45,7 @@ for id in ${ids//,/ }; do
   fi
   [[ "$p" =~ ^[0-9]+$ ]] && [ "$p" -ge 1 ] && [ "$p" -le 99 ] || p=50
   echo "#$id: $title -> $p%"
-  if ! out="$(printf '%s\n' "${PASSWORD:-}" | gnokey maketx call "${home[@]}" -pkgpath "$PKG" -func Forecast -args "$id" -args "$p" \
+  if ! out="$(printf '%s\n' "${PASSWORD:-}" | gnokey maketx call ${home[@]+"${home[@]}"} -pkgpath "$PKG" -func Forecast -args "$id" -args "$p" \
     -gas-fee "$GAS_FEE" -gas-wanted 50000000 -broadcast -chainid "$CHAINID" -remote "$REMOTE" \
     -insecure-password-stdin "$KEY" 2>&1)"; then
     echo "#$id: forecast failed:" >&2
@@ -60,7 +60,7 @@ todo="$(qeval 'NeedsScoring()')"
 for id in ${todo//,/ }; do
   while [ "$(qeval 'NeedsScoring()' | tr ',' '\n' | grep -cx "$id")" = 1 ]; do
     echo "#$id: scoring the next batch"
-    printf '%s\n' "${PASSWORD:-}" | gnokey maketx call "${home[@]}" -pkgpath "$PKG" -func Score -args "$id" \
+    printf '%s\n' "${PASSWORD:-}" | gnokey maketx call ${home[@]+"${home[@]}"} -pkgpath "$PKG" -func Score -args "$id" \
       -gas-fee "$GAS_FEE" -gas-wanted 100000000 -broadcast -chainid "$CHAINID" -remote "$REMOTE" \
       -insecure-password-stdin "$KEY" >/dev/null 2>&1 || { echo "#$id: scoring failed" >&2; failed=1; break; }
   done

@@ -66,7 +66,7 @@ deploy() { # <dir> <pkgpath>
     return
   fi
   echo "== deploying $2"
-  local tx=(gnokey maketx addpkg "${home[@]}" -pkgdir "$1" -pkgpath "$2"
+  local tx=(gnokey maketx addpkg ${home[@]+"${home[@]}"} -pkgdir "$1" -pkgpath "$2"
     -gas-fee "$GAS_FEE" -gas-wanted "$GAS_WANTED" -broadcast -chainid "$CHAINID" -remote "$REMOTE")
   if [ -n "${PASSWORD+x}" ]; then
     printf '%s\n' "$PASSWORD" | "${tx[@]}" -insecure-password-stdin "$KEY"

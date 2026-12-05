@@ -11,7 +11,7 @@ GNOBIN="${GNOBIN:-$ROOT/.work/bin/gno}"
 echo "== imports must exist on Onyx (gno/onyx-packages.txt)"
 bad=0
 # import lines only: `"pkg"` or `name "pkg"` alone on a line, or `import "pkg"`
-for imp in $(grep -rhE '^\s*(import\s+)?([A-Za-z_]\w*\s+)?"gno\.land/[^"]+"\s*$' "$ROOT/gno" --include='*.gno' |
+for imp in $(grep -rhE '^[[:space:]]*(import[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*[[:space:]]+)?"gno\.land/[^"]+"[[:space:]]*$' "$ROOT/gno" --include='*.gno' |
   grep -oE '"gno\.land/[^"]+"' | tr -d '"' | sort -u); do
   case "$imp" in gno.land/p/seerhall/*|gno.land/r/seerhall/*) continue ;; esac
   grep -qx "$imp" "$ROOT/gno/onyx-packages.txt" || { echo "   not on Onyx: $imp"; bad=1; }

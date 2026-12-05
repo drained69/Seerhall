@@ -6,6 +6,11 @@
 #
 #   N=100 scripts/stress.sh [path/to/gno] [path/to/bin]
 set -euo pipefail
+# Needs bash 4.4+ (macOS ships 3.2: brew install bash).
+if [ "${BASH_VERSINFO[0]}" -lt 4 ] || { [ "${BASH_VERSINFO[0]}" = 4 ] && [ "${BASH_VERSINFO[1]}" -lt 4 ]; }; then
+  for b in /opt/homebrew/bin/bash /usr/local/bin/bash; do [ -x "$b" ] && exec "$b" "$0" "$@"; done
+  echo "this script needs bash 4.4 or newer (on macOS: brew install bash)" >&2; exit 1
+fi
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GNO="$(cd "${1:-$ROOT/.work/gno}" && pwd)"
@@ -71,12 +76,12 @@ call() {
     -insecure-password-stdin "$who" 2>&1
 }
 gas() { local out; out="$(call "$@")"; echo "$out" | grep -q "OK!" || { echo "$out" | grep -iE "panic|error:|Data:|msg" | head -8 >&2; die "$1 $2"; }; echo "$out" | sed -n 's/^GAS USED: *//p'; }
-tick() { send "$KEEPER" 1ugnot; }
+tick() { send "$KEEPER" 1ugnot; send "$KEEPER" 1ugnot; } # two blocks: see e2e.sh waituntil
 
 gas keeper SetParams 1000000 60 60 600 3 true >/dev/null
 gas keeper AddHost "$(addr host)" >/dev/null
 T0="$(date +%s)"; CLOSE=$((T0 + 120 + N)); RESOLVE=$CLOSE
-at() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ; }
+at() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ; }
 gas host Ask "A question with $N forecasters?" "Stress test." "$(at $CLOSE)" "$(at $RESOLVE)" >/dev/null
 
 first="$(KH="$KEYS/f1" gas f1 Forecast 1 50)"
