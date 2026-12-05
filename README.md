@@ -34,10 +34,13 @@ off-chain component.
 
 ## Live on Onyx
 
-> Testnet: `onyx-1` · gnoweb: https://onyx.testnets.gno.land
->
-> Realm: `https://onyx.testnets.gno.land/r/<NS>/seerhall/hall`: *(fill in
-> after running `scripts/deploy.sh`, see [Deploy](#deploy-to-onyx))*
+**Play it:** https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall
+
+| | |
+|---|---|
+| network | Onyx testnet (`onyx-1`) |
+| realm | `gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall` |
+| package | `gno.land/p/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/score` |
 
 ## How to play
 
