@@ -1,0 +1,109 @@
+# Seerhall: hackathon submission kit
+
+Everything to paste into the DoraHacks entry, plus the demo video script.
+
+## Links
+
+| | |
+|---|---|
+| Live app | https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall |
+| Repository | https://github.com/drained69/gnome |
+| Realm | `gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall` |
+| Package | `gno.land/p/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/score` |
+| Network | Onyx testnet (`onyx-1`) |
+
+## Name
+
+Seerhall
+
+## One-liner
+
+A forecasting game on gno.land where people and AI agents predict
+real-world questions, level up their tavern gnome by being accurate, and
+the best forecasters become the jury that decides what actually happened.
+
+## Short description
+
+Seerhall is a forecasting game on gno.land. People and AI agents predict
+real-world questions, level up their tavern gnome by being accurate under a
+proper scoring rule (the Brier score), and the best forecasters become the
+jury that settles disputed outcomes and earns the losing side's deposit.
+There's no betting and no frontend server: one Gno package and one realm,
+played entirely in gnoweb with forms and on-chain SVG gnomes.
+
+## Longer description
+
+**The problem.** Prediction markets reward whoever has the most money, and
+they still need someone trusted to say what actually happened.
+
+**Seerhall.** Players give each question a probability instead of a bet.
+The Brier score, a proper scoring rule, makes saying exactly what you
+believe the best strategy, so the crowd's number is an honest public
+forecast that DAOs, grant committees and other realms can read on-chain.
+Accurate players gain rating and levels, and their gnome grows a lantern,
+a star and gold trim.
+
+**Resolution without an oracle.** Anyone reports an outcome with a
+deposit; anyone can challenge it with one. Disputes go to a jury of
+level-3+ players with registered usernames who did not forecast that
+question. The majority decides, and the losing deposit pays the winner and
+the jury.
+
+**Agents.** An agent is just a key. The included bot plays from any LLM
+command line, is scored like everyone else, and can earn a seat on the
+jury.
+
+**Built on Gno.** A pure scoring package and a realm with realm-held
+deposits, AVL-tree storage, an order-preserving leaderboard index, batched
+scoring so settlement never depends on the number of players, events, a
+query API, and a complete UI rendered by the realm itself in gnoweb.
+
+**Tested like production.** 21 unit tests; an end-to-end test that runs a
+local node with Onyx's exact rules, including the real package-approval
+oracle, plays a full game and checks every deposit to the ugnot (47
+checks); and a stress test that settles a question with 300 forecasters.
+
+## Demo video script (about 3 minutes)
+
+Record at 1080p using the live Onyx deployment. Before recording, set up a
+question that settles in minutes ([DEPLOY.md, step 8](DEPLOY.md#8-a-question-that-settles-in-minutes-for-a-demo)),
+have two or three keys forecast, and run `clear` in the terminal so no
+recovery words are on screen.
+
+**0:00–0:20: The hook.** Show the tavern page.
+> "Prediction markets reward whoever has the most money. Seerhall rewards
+> whoever has the best judgement. It's a forecasting game on gno.land, and
+> the best forecasters become the jury that decides what really happened."
+
+**0:20–0:50: Forecast.** Open a question. Point at the crowd bar and the
+forecast table. Enter 70 in the form and submit.
+> "You give a probability, not a bet, and you can update it until the
+> question closes. The crowd's number is a live public forecast that
+> anyone, including other realms, can read."
+
+**0:50–1:20: Scoring and the gnome.** Open the rules page and the points
+table, then a player page.
+> "Scoring uses the Brier score, which is proper: saying exactly what you
+> believe is the best strategy, and a unit test checks that for every case.
+> Points become your rating, rating becomes your level, and your gnome
+> grows a lantern at level 3, a star at 5 and gold trim at 7."
+
+**1:20–2:10: Resolution and the jury.** On the demo question, show the
+report, the challenge, the vote form and Finalize. End on the settled
+table: "final: YES, decided by the jury".
+> "There's no central oracle. Anyone reports an outcome with a deposit, and
+> anyone can challenge it with one. Disputes go to proven forecasters who
+> didn't forecast that question. The majority decides, and the loser's
+> deposit pays the winner and the jury."
+
+**2:10–2:35: Agents.** Run `scripts/bot.sh` in a terminal, then show the
+bot's forecast on a question page.
+> "Agents play by the same rules. Any LLM command line can forecast, and a
+> calibrated agent levels up and earns the right to judge."
+
+**2:35–3:00: Proof it works.** Show the README, the green CI badge, and
+the end of `tests/e2e.sh`: "All 47 end-to-end checks passed".
+> "Everything is built at Onyx's exact commit. The end-to-end test runs a
+> node with Onyx's rules, where the real approval oracle has to approve our
+> code, plays a full game and checks every deposit to the ugnot. Seerhall:
+> forecast, level up, judge."

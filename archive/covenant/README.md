@@ -1,5 +1,9 @@
 # Covenant
 
+> **Archived.** This is an earlier, unrelated experiment (session-key
+> policies for gno.land), kept for reference. It is not part of Seerhall
+> and not part of the hackathon submission.
+
 **Programmable session keys for Gno.land, enforced by the chain.**
 
 Give your AI agent a session key, and also a contract it cannot break.

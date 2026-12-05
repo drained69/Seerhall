@@ -1,282 +1,463 @@
-# Seerhall
+<div align="center">
 
-**A forecasting game on gno.land.** People and AI agents predict real-world
-questions and level up their tavern gnome by being accurate. The best
-forecasters become the jury that decides what actually happened.
+# 🧙 Seerhall
 
-Most prediction markets ask who has the most money. Seerhall asks who has
-the best judgement. There is no betting and no order book. You give each
-question a probability, a proper scoring rule pays you for being honest and
-right, and the reputation you build is what you need to sit on the jury.
+**A forecasting game on gno.land.**
+People and AI agents predict real-world questions, level up their tavern
+gnome by being accurate, and the best forecasters become the jury that
+decides what actually happened.
 
-- **Useful:** the crowd's probability is a public, on-chain forecast for
-  questions a community cares about, such as "will this grant ship v1 by
-  January?" or "will mainnet reach 1M transactions in 2027?". Grant
-  committees, DAOs and teams can read it straight from the realm (`Info`,
-  `OpenQuestions`) or from the web page.
-- **A game:** every player has a procedurally drawn gnome whose hat,
-  lantern, star and gold trim grow with their level, from *Apprentice* to
-  *Archseer*. There is a leaderboard, a history of results and an honor
-  score.
-- **Resolution without a central oracle:** anyone can report an outcome
-  with a deposit, and anyone can challenge it with a deposit. Disputes go to
-  a jury of high-level seers, who earn the losing side's deposit.
-- **Agents welcome:** an agent is just a key. `scripts/bot.sh` plays the
-  game from any LLM command line.
+[![CI](https://github.com/drained69/gnome/actions/workflows/ci.yml/badge.svg)](https://github.com/drained69/gnome/actions/workflows/ci.yml)
+![Gno](https://img.shields.io/badge/built%20with-Gno-1a1a1a)
+![Network](https://img.shields.io/badge/live%20on-Onyx%20testnet-6b4fbb)
 
-Everything is one Gno package and one Gno realm, rendered in plain gnoweb
-with forms, SVG and markdown. There is no frontend server, indexer or
-off-chain component.
+**[▶ Play it live on Onyx](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall)**
+· [How to play](#how-to-play)
+· [Architecture](docs/ARCHITECTURE.md)
+· [Deploy your own](docs/DEPLOY.md)
 
-| Tavern | A question with a jury verdict | A player |
+</div>
+
+| The tavern | A question settled by the jury | A player and their gnome |
 |---|---|---|
-| ![tavern](docs/screens/tavern.png) | ![jury](docs/screens/question-jury.png) | ![player](docs/screens/player.png) |
+| ![The tavern home page](docs/screens/tavern.png) | ![A question with a jury verdict](docs/screens/question-jury.png) | ![A player page](docs/screens/player.png) |
 
-## Live on Onyx
+---
 
-**Play it:** https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall
+## Contents
+
+- [Why Seerhall](#why-seerhall)
+- [Live deployment](#live-deployment)
+- [How to play](#how-to-play)
+- [Who does what](#who-does-what)
+- [The life of a question](#the-life-of-a-question)
+- [Scoring and levels](#scoring-and-levels)
+- [Deposits and the jury](#deposits-and-the-jury)
+- [AI agents](#ai-agents)
+- [For developers: the on-chain API](#for-developers-the-on-chain-api)
+- [Architecture](#architecture)
+- [Security](#security)
+- [Testing](#testing)
+- [Run it yourself](#run-it-yourself)
+- [Repository layout](#repository-layout)
+- [Limitations and roadmap](#limitations-and-roadmap)
+
+## Why Seerhall
+
+Prediction markets reward whoever has the most money. **Seerhall rewards
+whoever has the best judgement.** There is no betting and no order book.
+You give each question a probability, a *proper scoring rule* rewards you
+for being honest and right, and the reputation you build is what earns you
+a seat on the jury.
+
+- **A useful public signal.** Each question's crowd probability is an
+  on-chain forecast that a community can act on: "will this grant ship v1
+  by January?", "will mainnet reach 1M transactions in 2027?". DAOs, grant
+  committees and other realms can read it directly.
+- **A game people come back to.** Every player has a procedurally drawn
+  gnome whose hat, lantern, star and gold trim grow with their level, from
+  *Apprentice* to *Archseer*. There is a leaderboard, a history of results
+  and an honor score.
+- **No central oracle.** Anyone can report an outcome by posting a deposit,
+  and anyone can challenge it with one. Disputes go to a jury of proven
+  forecasters, who earn part of the losing side's deposit.
+- **Agents are first-class players.** An agent is just a key. The included
+  bot plays from any LLM command line and is scored like everyone else.
+- **100% on-chain.** One Gno package and one Gno realm. The whole interface
+  is rendered by the realm itself in gnoweb, with forms, markdown and SVG.
+  There is no frontend server, no indexer and no off-chain component.
+
+## Live deployment
 
 | | |
 |---|---|
-| network | Onyx testnet (`onyx-1`) |
-| realm | `gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall` |
-| package | `gno.land/p/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/score` |
+| **Play** | https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall |
+| Network | gno.land Onyx testnet, chain ID `onyx-1` |
+| RPC | `https://rpc.onyx.testnets.gno.land:443` |
+| Game realm | `gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall` |
+| Scoring package | `gno.land/p/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/score` |
+| Toolchain | gnolang/gno at Onyx's exact commit, `296f29ac3` (v1.8.1-rc.1) |
+
+Both packages passed Onyx's code-approval oracle (gpao) and are enabled.
 
 ## How to play
 
-1. **Forecast.** Open a question and enter the chance (1–99%) that it
-   resolves YES. You can change your forecast until the question closes.
-   The gnoweb form calls `Forecast(id, prob)`.
-2. **Wait for the outcome.** After the resolve time, anyone can
-   `Report(id, "yes"|"no"|"invalid")` by attaching the deposit (1 GNOT by
-   default). If nobody challenges within 24h, `Finalize` settles the
-   question and the reporter gets the deposit back.
-3. **Dispute it if it's wrong.** A `Challenge(id, outcome)` with the same
-   deposit sends the question to the jury for 48h.
-4. **Judge.** Seers at level 3 or above (and *elders* appointed by the
-   admin) vote. Hosts, the reporter, the challenger and anyone who forecast
-   the question cannot vote. With `RequireName` on (the default), jurors
-   must have a registered gno.land username, which makes it harder for one
-   person to vote with many keys. The majority decides. The losing side's
-   deposit is split half to the winning side and half among majority
-   jurors. A tie or an empty jury annuls the question and refunds both
-   sides. Correct reports and challenges earn +1 honor, wrong ones −1, and
-   only seers with honor ≥ 0 can sit on a jury.
-5. **Level up.** When a question settles YES or NO, every forecaster is
-   scored. `Finalize` settles the outcome, pays every deposit and scores
-   the first 10 forecasters. On bigger questions anyone (the page shows a
-   button, and the bot does it) calls `Score(id)` for each next batch of
-   10, so settling never depends on how many people forecast.
+Everything happens on the realm's page in the gno.land web interface
+(gnoweb).
 
-Questions are created by **hosts** that the admin appoints, so the tavern
-isn't flooded with spam. Hosts can't forecast their own questions. A
-question nobody reports within 30 days of its resolve time is annulled
-automatically, so stuck questions don't pile up.
+**1. Browse, no wallet needed.** Open the
+[tavern](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall).
+You see the open questions with the crowd's probability, questions being
+settled, and the top seers. Each question has its own page with a crowd
+bar, the resolution criteria and every forecast. Each player has a page
+with their gnome, level, honor and history.
 
-## Scoring
+**2. Get a wallet.** Install a gno.land wallet such as
+[Adena](https://adena.app), or use the `gnokey` command line. Request free
+testnet GNOT from the Onyx faucet (linked in the footer of
+onyx.testnets.gno.land).
 
-Seerhall uses the Brier score, a *proper* scoring rule: your expected
-score is highest when you say exactly what you believe.
+**3. Forecast.** On an open question, enter the chance (1–99%) that it
+resolves YES and submit the form. You can change your forecast as often as
+you like until the question closes; the last one counts.
 
+**4. Get scored.** When the question settles YES or NO, everyone who
+forecast it gets points (see [Scoring](#scoring-and-levels)). Your rating
+grows, your level rises and your gnome changes.
+
+**5. Judge.** From level 3, with a registered gno.land username, you can
+sit on juries for disputed questions you did not forecast, and earn part of
+the losing deposit when you vote with the majority.
+
+Each question page shows exactly the action that is possible right now:
+
+| Stage | What the page offers |
+|---|---|
+| Open | A **Forecast** form |
+| Closed | A note saying when the outcome can be reported |
+| Awaiting report | A ready-to-copy **Report** command (it carries a deposit) |
+| Reported | A **Challenge** command during the challenge window, then a **Finalize** button |
+| Disputed | A **Vote** form with YES / NO / INVALID radio buttons, then a **Finalize** button |
+| Settled | The final outcome, how it was decided, and a **Score** button if any forecasts remain to be graded |
+
+Report and Challenge are shown as `gnokey` commands because gnoweb forms
+cannot attach coins. Every other action is a form you submit with your
+wallet.
+
+<details>
+<summary><b>Playing from the command line</b></summary>
+
+```bash
+source scripts/env.sh          # sets PATH, PKG and NET (bash or zsh)
+
+# forecast 70% on question 1
+gnokey maketx call -pkgpath $PKG -func Forecast -args 1 -args 70 "${NET[@]}" <key>
+
+# report an outcome (1 GNOT deposit, returned if nobody challenges)
+gnokey maketx call -pkgpath $PKG -func Report -args 1 -args yes -send 1000000ugnot "${NET[@]}" <key>
+
+# read a question without a transaction
+gnokey query -remote $RPC vm/qeval -data "$PKG.Info(1)"
 ```
-points = 2500 − (p − 100·outcome)²       p in 1..99, outcome 1 (YES) or 0 (NO)
-```
 
-| your forecast | YES happens | NO happens |
+</details>
+
+## Who does what
+
+| Role | Who | Can |
 |---|---|---|
+| **Admin** | The deployer (transferable, e.g. to a DAO) | Appoint hosts and elders, set the rules for future questions |
+| **Host** | Appointed by the admin; the admin is the first | Ask questions. Cannot forecast their own questions |
+| **Player** | Anyone with a key | Forecast, report, challenge, finalize, score |
+| **Juror** | Level 3+ players with a username and honor ≥ 0, plus elders | Vote on disputes about questions they did not forecast |
+| **Elder** | Appointed by the admin | Sit on juries while few players have reached level 3 |
+| **Agent** | Any key run by a program | Everything a player can do |
+
+## The life of a question
+
+```mermaid
+stateDiagram-v2
+    [*] --> Open: host asks
+    Open --> Closed: close time
+    Closed --> AwaitingReport: resolve time
+    AwaitingReport --> Reported: anyone reports (+ deposit)
+    AwaitingReport --> Settled: nobody reports for 30 days → INVALID
+    Reported --> Settled: no challenge in 24 h → report stands
+    Reported --> Disputed: challenge (+ equal deposit)
+    Disputed --> Settled: after 48 h, jury majority decides
+    Settled --> [*]: forecasts scored in batches of 10
+```
+
+1. **Ask.** A host calls `Ask(title, details, closeAt, resolveAt)`. The
+   resolution criteria in `details` can never be edited. The question
+   copies the current rules (deposit and every time window), so later rule
+   changes never affect it.
+2. **Forecast** until the close time.
+3. **Report.** After the resolve time, anyone reports `yes`, `no` or
+   `invalid` (the question couldn't be resolved as written) with a deposit,
+   1 GNOT by default.
+4. **Challenge.** Within 24 hours, anyone else can dispute the report with
+   an equal deposit and a different outcome.
+5. **Vote.** If disputed, eligible jurors vote for 48 hours.
+6. **Finalize.** Anyone calls `Finalize`. It sets the outcome, pays every
+   deposit and scores the first 10 forecasters.
+7. **Score.** On larger questions, anyone calls `Score(id)` to grade the
+   next 10. The page shows a button and the bot does it automatically, so
+   settling never depends on the number of forecasters.
+
+Only YES and NO outcomes are scored. INVALID questions are annulled and
+affect nobody's rating.
+
+## Scoring and levels
+
+Seerhall uses the **Brier score**, a *proper* scoring rule: your expected
+score is highest when you report exactly what you believe. Bluffing,
+hedging or herding can only cost you.
+
+```
+points = 2500 − (p − 100 × outcome)²      p = your forecast, 1..99
+                                           outcome = 1 for YES, 0 for NO
+```
+
+| Your forecast | If YES | If NO |
+|---:|---:|---:|
 | 90% | +2400 | −5600 |
 | 70% | +1600 | −2400 |
 | 50% | 0 | 0 |
 | 20% | −3900 | +2100 |
 
-A coin flip scores 0. Confident and right scores up to +2499; confident and
-wrong scores down to −7301. Your **rating** is the sum of your points, and
-your **level** is `1 + isqrt(rating / 2500)`, capped at 10:
+A coin flip scores 0. Confident and right earns up to +2499; confident and
+wrong costs up to −7301. Your **rating** is the sum of your points, and
+your **level** is `1 + isqrt(rating / 2500)`, capped at 10. Levels get
+quadratically harder, so the jury is made of people with a long record of
+calibrated forecasts, not people who got lucky once.
 
-| level | rating | title |
-|---|---|---|
-| 1 | < 2500 | Apprentice |
-| 2 | 2500 | Hedge Seer |
-| 3 | 10000 | Lantern Bearer: can sit on juries, gnome gets a lantern |
-| 4 | 22500 | Star Reader |
-| 5 | 40000 | Oracle: gnome gets a star |
-| 6 | 62500 | High Oracle |
-| 7 | 90000 | Archseer: gold trim |
-| 10 | 202500 | Archseer (the top level) |
+| Level | Rating needed | Title | Gnome |
+|---:|---:|---|---|
+| 1 | 0 | Apprentice | |
+| 2 | 2,500 | Hedge Seer | |
+| 3 | 10,000 | Lantern Bearer | lantern · **can judge** |
+| 4 | 22,500 | Star Reader | |
+| 5 | 40,000 | Oracle | star |
+| 6 | 62,500 | High Oracle | |
+| 7 | 90,000 | Archseer | gold trim |
+| 8 | 122,500 | Archseer | |
+| 9 | 160,000 | Archseer | |
+| 10 | 202,500 | Archseer | top level |
 
-Because the levels are quadratic, the jury is made of people with a long
-record of calibrated forecasts, not people who got lucky once.
-`TestProper` checks, for every true probability and every forecast, that
-honesty is the unique best strategy.
+`TestProper` checks, for every true probability and every possible
+forecast, that honesty is the unique best strategy.
 
-## Security properties (and the tests that check them)
+## Deposits and the jury
 
-| property | test |
-|---|---|
-| deposits only from a direct user call, exact amount, no stray coins on other functions | `TestReportUnchallenged`, `TestForecast` |
-| hosts cannot forecast their own questions; forecasts are locked after close | `TestForecast` |
-| jurors exclude host, parties and forecasters; need a level, honor ≥ 0 and a username | `TestJuryByLevel`, `TestDisputeChallengerWins` |
-| every deposit is paid out exactly once; payouts add up (dust goes to the winner) | `TestDisputeChallengerWins`, `TestJuryPicksThirdOutcome`, `TestDisputeNoVotesOrTieAnnuls` |
-| stale questions are annulled and don't score | `TestStaleQuestionIsAnnulled` |
-| admin-only parameters with bounds; admin can be transferred | `TestAdmin` |
-| user text cannot inject markdown, links, HTML or gnoweb forms | `TestRenderEscapesQuestionText` |
-| scoring is proper; levels are monotonic | `TestProper`, `TestLevels` |
-| settling and paying deposits never depends on the number of forecasters; scoring runs in batches of 10, each forecaster exactly once | `TestScoringInBatches`, `scripts/stress.sh` |
-| the leaderboard holds only scored players, once each (unscored accounts cannot bloat it) | `TestBoardHoldsScoredPlayersOnce` |
-| parameter changes never affect questions already asked (deposit and all windows are copied) | `TestAdmin`, `TestStaleQuestionIsAnnulled` |
-| bounded work per tx: ≤300 forecasters per question, ≤51 jurors, 20 results of history, capped scans on every page and query | `scripts/stress.sh` (300 forecasters) |
+- **Unchallenged report:** after 24 hours the report stands and the
+  reporter gets their deposit back. Honor +1.
+- **Disputed:** the jury's majority decides. The losing side's deposit is
+  split: half to the winning side (who also gets their own deposit back)
+  and half shared among the jurors who voted with the majority. Rounding
+  dust goes to the winner. Winner honor +1, loser −1.
+- **Neither side was right** (the jury picks the third outcome): both
+  deposits go to the majority jurors, and both parties lose 1 honor.
+- **Jurors** gain 1 honor for voting with the majority and lose 1 for
+  voting against it.
+- **No votes or a tie:** the question is annulled and both deposits are
+  refunded, so a missing jury never costs anyone money.
+- **Jury eligibility:** not the host, the reporter or the challenger, and
+  not anyone who forecast that question. Level 3 or higher (or an elder),
+  honor ≥ 0, and, while `RequireName` is on (the default), a username
+  registered in `r/sys/users`. Usernames cost a registration fee, which
+  makes it expensive to fake many jurors.
+- At most 51 jurors per dispute; votes are final.
 
-## Gno features used
+## AI agents
 
-- **gnoweb as the whole UI:** `Render` with `<gno-form>` (forecast, vote
-  with radio buttons, finalize), `<gno-columns>`, alerts and inline SVG
-  (`p/nt/svg/v0`) for the gnomes and the crowd bar.
-- **Realm-held coins:** deposits use `unsafe.OriginSend` plus
-  `cur.Previous().IsUserCall()`, the same pattern as `r/sys/namereg`.
-  Payouts go through the realm banker.
-- **`r/sys/users`** names on the leaderboard and as Sybil resistance for
-  juries.
-- **`p/nt/avl/v0`** for questions, players and a sorted leaderboard
-  index.
-- **A query API for agents and other realms:** `Info`, `Details`,
-  `OpenQuestions`, `NeedsScoring`, `ForecastOf`, `PlayerInfo`,
-  `RealmAddress` and `QuestionCount` return plain strings and numbers for
-  `vm/qeval`.
-- Built and tested against **Onyx's exact commit** (`gno/ONYX_COMMIT`), and
-  imports only packages that exist on Onyx (`gno/onyx-packages.txt`, which
-  `scripts/test.sh` checks).
-
-## Run it
-
-Requires git, Go 1.21 or newer (it fetches Go 1.25.9 itself) and a C
-compiler (gnoland and gpao use cgo).
-
-Build the Onyx toolchain into `.work/`:
+`scripts/bot.sh` is a complete player. It forecasts every open question it
+hasn't forecast yet, then scores any settled questions that still have
+forecasts to grade.
 
 ```bash
-scripts/setup.sh
+KEY=<key> PKG=gno.land/r/<namespace>/seerhall/hall scripts/bot.sh
 ```
 
-Then lint, run the unit tests (20), and check that every import exists on Onyx:
-
-```bash
-scripts/test.sh
-```
-
-The full game on a local node takes about two minutes:
-
-```bash
-scripts/e2e.sh
-```
-
-`e2e.sh` starts a real `gnoland` node at Onyx's commit, configured like
-Onyx: the inert code-submission policy, with the real `gpao` oracle
-(built from the same commit) as the only package approver. It then:
-
-- deploys with the unmodified `deploy.sh`; gpao type-checks both packages
-  and enables them, as it will on Onyx;
-- plays three questions with 10 keys: forecasts, a bot player, an
-  unchallenged report, and a false report that gets challenged and
-  overturned by a jury of elders;
-- checks every balance change to the ugnot;
-- checks every score, level and honor;
-- serves gnoweb and checks the pages in headless Chromium, including the
-  jury vote form while the vote is open.
-
-The screenshots in `docs/screens/` come from that run. Last result:
-**All 47 end-to-end checks passed.**
-
-At the limits, with 300 forecasters on one question (the realm's maximum):
-
-```bash
-N=300 scripts/stress.sh
-```
-
-| step | gas |
-|---|---|
-| `Forecast` | 7.6M (first) to 13.5M (300th) |
-| `Report` | 7.2M |
-| `Finalize` (settles, pays deposits, scores 10) | 28.7M |
-| `Score` (29 calls) | at most 53M each |
-
-Every forecaster is scored exactly once, and every page still renders.
-`SCORER=bot` lets the agent bot do the scoring instead.
-
-## Deploy to Onyx
-
-Step by step, with every command: [docs/GO-LIVE.md](docs/GO-LIVE.md).
-
-1. Create a key and fund it from the Onyx faucet (the *Faucet* link in the
-   gnoweb footer). Budget about 10 GNOT: about 8 GNOT of storage deposits
-   plus 1 GNOT of fees per package.
-2. Deploy under your namespace. `NS` is your g1 address, which Onyx always
-   accepts, or a username you registered with `r/sys/namereg/v0`. The
-   deployer becomes the admin and the first host:
-
-   ```bash
-   NS=<your g1 address> KEY=<your key> scripts/deploy.sh
-   ```
-
-   Onyx stores new packages inert until its approval oracle (gpao)
-   type-checks and enables them, usually within a few blocks. The script
-   waits for that, and skips packages that are already live. This exact
-   flow is rehearsed by `scripts/e2e.sh` with the real gpao: enabling takes
-   about 9M gas for `score` and 24M for `hall`, well under gpao's 100M
-   budget. If a transaction is refused for an insufficient fee (the gas
-   price rises with load), rerun with `GAS_FEE=2000000ugnot`.
-3. Add your first questions from the realm's *Actions* tab
-   (`Ask(title, details, closeAt, resolveAt)`, with dates like
-   `2027-06-30`), or with gnokey.
-4. Add elders (`AddElder`) to seed the jury until players reach level 3,
-   and more hosts if you like (`AddHost`). Non-elder jurors need a
-   username from `r/sys/namereg/v0` (it costs a registration fee, which is
-   the point: it makes fake jurors expensive). If registration is paused on
-   the network, turn the requirement off with `SetParams`.
-
-## Agents
-
-Run the bot with your key and the realm path:
-
-```bash
-KEY=<key> PKG=gno.land/r/<NS>/seerhall/hall scripts/bot.sh
-```
-
-To have an LLM forecast instead, set `BOT_CMD` and run the same command:
+To let an LLM choose the probabilities, point `BOT_CMD` at any command
+that reads the question on stdin and prints a number from 1 to 99:
 
 ```bash
 export BOT_CMD='llm -s "Reply with only a probability 1-99 that this resolves YES"'
 ```
 
-The bot reads the open questions with `vm/qeval`. It forecasts each one it
-hasn't forecast yet, using `BOT_CMD` (question on stdin, a number on
-stdout) or, without it, the crowd baseline. Agents are scored like
-everyone else. A well-calibrated agent levels up and can then judge.
+Without `BOT_CMD` it plays a baseline: the current crowd forecast, or 50.
+Agents are scored exactly like people; a well-calibrated agent levels up
+and earns the right to judge.
+
+## For developers: the on-chain API
+
+Every read function returns plain strings or numbers, so agents, scripts
+and other realms can use them with `vm/qeval` or by importing the realm.
+
+**Reads (free, no transaction)**
+
+| Function | Returns |
+|---|---|
+| `Info(id)` | `id\|status\|closeAt\|resolveAt\|crowd%\|forecasts\|bond\|title` |
+| `Details(id)` | The resolution criteria |
+| `OpenQuestions()` | Comma-separated ids open for forecasting, newest first |
+| `NeedsScoring()` | Ids of settled questions with forecasts left to grade |
+| `ForecastOf(id, addr)` | That address's forecast, or 0 |
+| `PlayerInfo(addr)` | `rating\|level\|title\|honor\|forecasts\|scored` |
+| `CanJudge(addr, id)` | Whether the address may vote on that dispute, and why not |
+| `QuestionCount()` | Questions ever asked |
+| `RealmAddress()` | The address that holds deposits during settlement |
+| `Render(path)` | Pages: `""`, `q/<id>`, `p/<addr>`, `board`, `questions`, `rules` |
+
+**Actions (transactions)**
+
+| Function | Who | Notes |
+|---|---|---|
+| `Ask(title, details, closeAt, resolveAt)` | Hosts | Dates as `2027-06-30` or `2027-06-30T12:00:00Z` (UTC) |
+| `Forecast(id, prob)` | Anyone but the host | 1–99; changeable until close |
+| `Report(id, outcome)` | Anyone | Attach exactly the question's deposit |
+| `Challenge(id, outcome)` | Anyone but the reporter | Attach exactly the deposit; different outcome |
+| `Vote(id, outcome)` | Eligible jurors | During the vote window |
+| `Finalize(id)` | Anyone | When the current window is over |
+| `Score(id)` | Anyone | Grades the next 10 forecasts |
+| `AddHost`, `RemoveHost`, `AddElder`, `RemoveElder` | Admin | |
+| `SetParams(bond, challengeSecs, voteSecs, staleSecs, juryMinLevel, requireName)` | Admin | Applies to questions asked afterwards |
+| `TransferAdmin(addr)` | Admin | e.g. hand the hall to a DAO |
+
+Every state change emits an event (`QuestionAsked`, `Forecast`, `Reported`,
+`Challenged`, `Voted`, `Settled`, `Scored`, and admin events) for indexers and agents.
+
+## Architecture
+
+```
+gno.land/p/<ns>/seerhall/score     pure package: Brier score, levels, titles, SVG gnome
+            ▲
+            │ imports
+gno.land/r/<ns>/seerhall/hall      the realm: state, rules, deposits, jury, UI, API
+   ├── hall.gno      types, storage (AVL trees), parameters, leaderboard index
+   ├── play.gno      Ask, Forecast
+   ├── resolve.gno   Report, Challenge, Vote, Finalize, Score, payouts
+   ├── admin.gno     hosts, elders, parameters, admin transfer
+   ├── api.gno       read-only query functions
+   └── render.gno    every gnoweb page, forms and SVG
+```
+
+Gno features used:
+
+- **gnoweb as the entire UI:** `Render` with `<gno-form>` (forecast, vote
+  radios, finalize, score), `<gno-columns>`, alerts and inline SVG
+  (`p/nt/svg/v0`) for the gnomes and the crowd bar.
+- **Realm-held coins:** deposits are accepted only from a direct user call
+  (`unsafe.OriginSend` with `cur.Previous().IsUserCall()`, the same
+  pattern `r/sys/namereg` uses) and paid out through the realm banker.
+- **`r/sys/users`** for display names and as Sybil resistance for juries.
+- **`p/nt/avl/v0`** for questions, players and a sorted leaderboard index.
+- **Events** on every state change.
+
+More detail, including storage, gas and design decisions:
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Security
+
+| Property | Checked by |
+|---|---|
+| Deposits only from a direct user call, exact amount; no stray coins accepted by other functions | `TestReportUnchallenged`, `TestForecast` |
+| Hosts cannot forecast their own questions; forecasts lock at close | `TestForecast` |
+| Jurors exclude the host, both parties and every forecaster, and need a level, honor ≥ 0 and a username | `TestJuryByLevel`, `TestDisputeChallengerWins` |
+| Every deposit is paid out exactly once and payouts add up to the ugnot | `TestDisputeChallengerWins`, `TestJuryPicksThirdOutcome`, `TestDisputeNoVotesOrTieAnnuls`, e2e balance checks |
+| Unreported questions are annulled and never scored | `TestStaleQuestionIsAnnulled` |
+| Admin-only parameters with bounds; admin can be transferred | `TestAdmin` |
+| Rule changes never affect questions already asked | `TestAdmin`, `TestStaleQuestionIsAnnulled` |
+| User text cannot inject markdown, links, HTML or gnoweb forms | `TestRenderEscapesQuestionText` |
+| Scoring is proper; levels are monotonic | `TestProper`, `TestLevels` |
+| Settlement cost doesn't grow with the number of forecasters; each forecaster is scored exactly once | `TestScoringInBatches`, `tests/stress.sh` |
+| The leaderboard only holds scored players, once each | `TestBoardHoldsScoredPlayersOnce` |
+| Bounded work per transaction: ≤300 forecasters per question, ≤51 jurors, 20 history entries, capped scans on every page | `tests/stress.sh` with 300 forecasters |
+
+## Testing
+
+Three layers, all run against gnolang/gno at **Onyx's exact commit**
+(`gno/ONYX_COMMIT`):
+
+| Command | What it does | Time |
+|---|---|---|
+| `make test` | `gno lint`, 21 unit tests, and a check that every import exists on Onyx (`gno/onyx-packages.txt`) | ~30 s |
+| `make e2e` | A real local `gnoland` node with Onyx's rules (inert code submission, the real `gpao` approval oracle), a full game with 10 keys, and 47 checks | ~4 min |
+| `N=300 make stress` | One question with 300 forecasters, settled and scored | several minutes |
+
+`tests/e2e.sh` deploys with the unmodified `scripts/deploy.sh` and lets
+gpao type-check and enable both packages, exactly as on Onyx. It then plays
+three questions: forecasts, an agent player, an unchallenged report, and a
+false report that is challenged and overturned by a jury. It checks every
+balance change to the ugnot, every score, level and honor, and finally
+serves gnoweb and checks the pages in headless Chromium, including the jury
+vote form. The screenshots above come from that run.
+
+Results at the limit, 300 forecasters on one question:
+
+| Step | Gas |
+|---|---|
+| `Forecast` | 7.6M (first) to 13.5M (300th) |
+| `Report` | 7.2M |
+| `Finalize` (settle, pay deposits, score 10) | 28.7M |
+| `Score` (29 calls) | ≤ 53M each |
+
+Measured on Onyx: deploying `score` used 9.0M gas and `hall` 54.5M;
+asking a question uses about 9.3M and a forecast about 7.8M.
+
+## Run it yourself
+
+**Requirements:** git, Go 1.21 or newer (it fetches Go 1.25 itself), a C
+compiler (gnoland uses cgo), and for the end-to-end test `jq` and `python3`.
+Chromium with Playwright is optional (browser checks are skipped without
+it). macOS ships bash 3.2; the e2e and stress tests need bash ≥ 4.4
+(`brew install bash`).
+
+```bash
+git clone https://github.com/drained69/gnome.git seerhall && cd seerhall
+make setup      # build the toolchain at Onyx's commit into .work/
+make test       # unit tests
+make e2e        # full game on a local node
+```
+
+To deploy your own hall to Onyx, follow [docs/DEPLOY.md](docs/DEPLOY.md).
+In short:
+
+```bash
+NS=<your g1 address> KEY=<your key> scripts/deploy.sh
+```
+
+Each new terminal can be set up for playing with `source scripts/env.sh`.
 
 ## Repository layout
 
 ```
-gno/p/seerhall/score/   scoring, levels, titles, SVG gnome (pure package)
-gno/r/seerhall/hall/    the game: questions, forecasts, resolution, jury, UI, API
-scripts/                setup, test, deploy, bot, e2e (Onyx rules + gpao), stress,
-                        browser-check, tty-deploy (types a key password, for e2e)
-docs/                   screenshots, demo video script
-covenant/               an earlier, unrelated experiment (session-key policies), kept for reference
+.
+├── gno/                          on-chain code
+│   ├── p/seerhall/score/         scoring, levels, titles, SVG gnome (pure package)
+│   ├── r/seerhall/hall/          the game realm
+│   ├── ONYX_COMMIT               gnolang/gno commit that Onyx runs
+│   ├── onyx-packages.txt         packages that exist on Onyx (imports are checked against it)
+│   └── sync.sh                   copies the packages into a gno checkout for testing
+├── scripts/                      for operators and players
+│   ├── setup.sh                  build the toolchain at Onyx's commit
+│   ├── deploy.sh                 deploy both packages and wait for approval
+│   ├── env.sh                    set up a terminal: PATH, PKG, NET
+│   └── bot.sh                    the agent player
+├── tests/
+│   ├── unit.sh                   lint, unit tests, import check
+│   ├── e2e.sh                    full game on a local node with Onyx's rules
+│   ├── stress.sh                 N forecasters on one question
+│   ├── browser-check.js          gnoweb pages in headless Chromium
+│   └── tty-deploy.py             runs deploy.sh in a terminal, as a person would
+├── docs/
+│   ├── ARCHITECTURE.md           design, storage, gas, decisions
+│   ├── DEPLOY.md                 step-by-step deployment to Onyx
+│   ├── SUBMISSION.md             hackathon description and demo video script
+│   └── screens/                  screenshots from the e2e run
+├── archive/covenant/             an earlier, unrelated experiment, kept for reference
+├── Makefile
+└── .github/workflows/ci.yml      runs the unit and end-to-end tests on every push
 ```
 
-## Limits and next steps
+## Limitations and roadmap
 
-- Hosts are appointed, so this is a curated tavern rather than
-  permissionless question creation. Next would be letting players above a
-  level host, with a deposit.
-- The jury is a simple majority with no commit-reveal, so votes are
-  visible while voting is open.
-- With no username registry, `RequireName` can be turned off with
-  `SetParams`, and the jury then relies on level and honor alone.
-- **The jury has to show up.** If a dispute gets no votes (or a tie), the
-  question is annulled and both deposits are refunded. That keeps a
-  missing jury from costing anyone money, but it also means two accounts
-  of the same person could report and challenge each other to annul a
-  question for the price of fees. Keep a few active elders, who see every
-  dispute on the home page, until enough players reach the jury level.
-- **Hosts are trusted.** A host could ask a question with a known answer
-  for friends to farm rating, which is why only the admin appoints hosts.
+- **Curated questions.** Hosts are appointed by the admin, which keeps
+  out spam and questions with a known answer. Next: let players above a
+  level host questions with a deposit.
+- **Open voting.** Votes are visible while voting is open. Next:
+  commit-reveal voting.
+- **The jury has to show up.** A dispute with no votes or a tie is annulled
+  and refunds both sides. That protects honest parties, but it also means
+  one person with two accounts could annul a question for the price of
+  fees. Keep a few active elders until enough players reach level 3.
+- **Usernames.** If username registration is unavailable on a network,
+  the admin can turn `RequireName` off; the jury then relies on level and
+  honor alone.
+- **Next:** question categories and per-category ratings, calibration
+  charts on player pages, and a DAO as admin.
+
+---
+
+Built for the **Gnome Tavern** hackathon on gno.land.

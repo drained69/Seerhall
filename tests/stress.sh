@@ -4,7 +4,7 @@
 # finalize. Prints the gas of each step and checks that the pages still
 # render. Use it to make sure settlement fits in a block on a live chain.
 #
-#   N=100 scripts/stress.sh [path/to/gno] [path/to/bin]
+#   N=100 tests/stress.sh [path/to/gno] [path/to/bin]
 set -euo pipefail
 # Needs bash 4.4+ (macOS ships 3.2: brew install bash).
 if [ "${BASH_VERSINFO[0]}" -lt 4 ] || { [ "${BASH_VERSINFO[0]}" = 4 ] && [ "${BASH_VERSINFO[1]}" -lt 4 ]; }; then

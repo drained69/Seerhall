@@ -6,7 +6,7 @@
 # game with gnokey, checking every result, then serves gnoweb and checks
 # the pages in a browser.
 #
-#   scripts/e2e.sh [path/to/gno] [path/to/bin]
+#   tests/e2e.sh [path/to/gno] [path/to/bin]
 #     (defaults: .work/gno and .work/bin from scripts/setup.sh)
 set -euo pipefail
 # Needs bash 4.4+ (macOS ships 3.2: brew install bash).
@@ -107,7 +107,7 @@ DEV="$(addr dev)"
 echo "" | gnokey maketx send -home "$KEYS" -send 50000000ugnot -to "$DEV" -gas-fee ${FEE}ugnot -gas-wanted 2000000 \
   -broadcast -chainid "$CHAIN" -remote "$RPC" -insecure-password-stdin keeper >/dev/null 2>&1 || die "funding dev"
 (unset PASSWORD; NS="$DEV" KEY=dev GNOKEY_HOME="$KEYS" REMOTE="$RPC" CHAINID="$CHAIN" \
-  python3 "$ROOT/scripts/tty-deploy.py" devpass123 "$ROOT/scripts/deploy.sh") >"$WORK/tty-deploy.log" 2>&1 ||
+  python3 "$ROOT/tests/tty-deploy.py" devpass123 "$ROOT/scripts/deploy.sh") >"$WORK/tty-deploy.log" 2>&1 ||
   { tail -20 "$WORK/tty-deploy.log"; die "interactive deploy failed"; }
 gnokey query -remote "$RPC" vm/qrender -data "gno.land/r/$DEV/seerhall/hall:" | grep -q "# Seerhall" ||
   die "the interactively deployed realm does not render"
@@ -122,7 +122,7 @@ mkdir -p "$SHOTS"
 if node -e "require('playwright')" >/dev/null 2>&1; then HAVE_BROWSER=1; else HAVE_BROWSER=; fi
 browser() { [ -n "$HAVE_BROWSER" ] || { echo "  (browser check skipped: Node.js with Playwright is not installed)"; return; }
   ONLY="$1" BASE="http://127.0.0.1:8888/r/$KEEPER/seerhall/hall" ALICE="${A[alice]}" SHOTS="$SHOTS" \
-  node "$ROOT/scripts/browser-check.js" | sed 's/^/  /'; }
+  node "$ROOT/tests/browser-check.js" | sed 's/^/  /'; }
 
 # call <signer> <func> [args...]   (SEND=<ugnot> attaches coins)
 call() {

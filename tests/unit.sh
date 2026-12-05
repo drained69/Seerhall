@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs Seerhall's Gno unit tests and lint against gnolang/gno at the Onyx
 # commit, and checks every import exists on Onyx.
-#   scripts/test.sh [path/to/gno]   (default .work/gno from scripts/setup.sh)
+#   tests/unit.sh [path/to/gno]   (default .work/gno from scripts/setup.sh)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 GNO="$(cd "${1:-$ROOT/.work/gno}" && pwd)"

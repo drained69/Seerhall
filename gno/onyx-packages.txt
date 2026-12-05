@@ -1,5 +1,5 @@
 # Packages in the Onyx (onyx-1) genesis, v1.8.1-rc.1 @ 296f29ac3: gno tool deplist -test-dep of FILTERED_PACKAGES.
-# Seerhall may import only these (plus its own packages). Checked by scripts/test.sh.
+# Seerhall may import only these (plus its own packages). Checked by tests/unit.sh.
 gno.land/p/nt/avl/v0
 gno.land/p/nt/cford32/v0
 gno.land/p/nt/seqid/v0
