@@ -25,16 +25,34 @@ func Info(id int) string {
 func Details(id int) string { return getQuestion(id).Details }
 
 // OpenQuestions returns the ids of questions open for forecasting, newest
-// first, comma-separated.
+// first, comma-separated: at most 100, among the newest scanLimit questions.
 func OpenQuestions() string {
 	t := now()
 	var ids []string
+	scanned := 0
 	questions.ReverseIterate("", "", func(_ string, v any) bool {
 		q := v.(*Question)
 		if q.status(t) == "open" {
 			ids = append(ids, strconv.Itoa(q.ID))
 		}
-		return len(ids) >= 100
+		scanned++
+		return len(ids) >= 100 || scanned >= scanLimit
+	})
+	return strings.Join(ids, ",")
+}
+
+// NeedsScoring returns the ids of settled questions with forecasts still
+// to score (call Score on them), newest first, comma-separated.
+func NeedsScoring() string {
+	var ids []string
+	scanned := 0
+	questions.ReverseIterate("", "", func(_ string, v any) bool {
+		q := v.(*Question)
+		if q.needsScoring() {
+			ids = append(ids, strconv.Itoa(q.ID))
+		}
+		scanned++
+		return len(ids) >= 100 || scanned >= scanLimit
 	})
 	return strings.Join(ids, ",")
 }

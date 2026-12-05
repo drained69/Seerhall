@@ -66,6 +66,10 @@ const (
 	MaxJurors = 51
 	// HistoryLen is how many scored forecasts a player page keeps.
 	HistoryLen = 20
+	// ScoreBatch is how many forecasts Finalize and each Score call grade.
+	// Each costs about 2-3.5M gas on chain (more as the leaderboard grows,
+	// logarithmically), so a batch stays well under typical wallet limits.
+	ScoreBatch = 10
 
 	maxTitle   = 140
 	minTitle   = 10
@@ -97,6 +101,7 @@ type Question struct {
 	Bond          int64
 	ChallengeSecs int64
 	VoteSecs      int64
+	StaleSecs     int64
 
 	forecasts avl.Tree // address -> int (percent)
 	sumProb   int64
@@ -114,6 +119,16 @@ type Question struct {
 	Final   Outcome
 	FinalAt int64
 	Note    string // how it was settled
+
+	// Scoring runs in batches after settlement (see Score), so settling and
+	// paying deposits never depends on how many people forecast.
+	scored     int    // forecasts scored so far
+	scoreAfter string // last forecaster key scored
+}
+
+// needsScoring reports whether a settled question still has forecasts to score.
+func (q *Question) needsScoring() bool {
+	return (q.Final == Yes || q.Final == No) && q.scored < q.forecasts.Size()
 }
 
 // Player is a forecaster.
@@ -142,7 +157,7 @@ var (
 	questions avl.Tree // qkey(id) -> *Question
 	lastID    int
 	players   avl.Tree // address -> *Player
-	board     avl.Tree // ratingKey(rating)+address -> address (leaderboard index)
+	board     avl.Tree // ratingKey(rating)+address -> address, scored players only
 
 	params = Params{
 		Bond:          1_000_000, // 1 GNOT
@@ -190,13 +205,15 @@ func mustPlayer(addr address) *Player {
 	}
 	p := &Player{Addr: addr}
 	players.Set(addr.String(), p)
-	board.Set(ratingKey(0)+addr.String(), addr)
 	return p
 }
 
-// addRating moves a player in the leaderboard index.
+// addRating scores a player and moves them in the leaderboard index,
+// which holds only scored players (so unscored accounts cannot bloat it).
 func addRating(p *Player, delta int64) {
-	board.Remove(ratingKey(p.Rating) + p.Addr.String())
+	if p.Scored > 0 {
+		board.Remove(ratingKey(p.Rating) + p.Addr.String())
+	}
 	p.Rating += delta
 	board.Set(ratingKey(p.Rating)+p.Addr.String(), p.Addr)
 }

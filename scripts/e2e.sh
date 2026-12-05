@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Seerhall end to end on a real local gno.land node at Onyx's commit:
-# deploys with scripts/deploy.sh (addpkg, like on Onyx), then plays a full
+# Seerhall end to end on a real local gno.land node at Onyx's commit,
+# configured like Onyx (inert code-submission policy, the gpao oracle as
+# the only approver; INERT=0 turns that off): deploys with
+# scripts/deploy.sh, then plays a full
 # game with gnokey, checking every result, then serves gnoweb and checks
 # the pages in a browser.
 #
@@ -30,41 +32,76 @@ pids=()
 cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done; }
 trap cleanup EXIT
 
+addkey() { printf '%s\n\n' "$SEED" | gnokey add -home "$KEYS" -recover -index "$2" -insecure-password-stdin "$1" >/dev/null 2>&1; }
+addr()   { gnokey list -home "$KEYS" | sed -n "s/.* $1 (local) - addr: \([^ ]*\) .*/\1/p"; }
+names=(keeper host alice bob reporter challenger elder1 elder2 elder3 seer)
+for i in "${!names[@]}"; do addkey "${names[$i]}" "$i"; done
+# gpao keeps its keystore locked, so it gets its own; it also needs a
+# non-empty key password (it treats an empty one as unset).
+printf '%s\n%s\n%s\n' "$SEED" approverpw approverpw | gnokey add -home "$WORK/approver" -recover -index 50 -insecure-password-stdin approver >/dev/null 2>&1
+declare -A A
+for n in "${names[@]}"; do A[$n]="$(addr "$n")"; done
+KEEPER="${A[keeper]}"
+APPROVER="$(gnokey list -home "$WORK/approver" | sed -n "s/.* approver (local) - addr: \([^ ]*\) .*/\1/p")"
+
+startnode() {
+  (cd "$GNO/gno.land" && GNOROOT="$GNO" exec gnoland start --lazy --skip-genesis-sig-verification \
+    --data-dir "$WORK/node" --genesis "$WORK/genesis.json" --log-level error >>"$WORK/node.log" 2>&1) &
+  NODE=$!
+  pids+=($NODE)
+  for _ in $(seq 1 600); do
+    gnokey query -remote "$RPC" vm/qfile -data gno.land/r/sys/users >/dev/null 2>&1 && return
+    sleep 1
+  done
+  tail -30 "$WORK/node.log"; die "node did not start"
+}
+
 step "Starting a local node at $(git -C "$GNO" rev-parse --short HEAD) (no Seerhall in genesis)"
 rm -rf "$GNO/examples/gno.land/p/seerhall" "$GNO/examples/gno.land/r/seerhall"
 if gnokey query -remote "$RPC" auth/accounts/g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5 >/dev/null 2>&1; then
   die "something is already listening on $RPC"
 fi
-(cd "$GNO/gno.land" && GNOROOT="$GNO" gnoland start --lazy --skip-genesis-sig-verification \
-  --data-dir "$WORK/node" --genesis "$WORK/genesis.json" --log-level error >"$WORK/node.log" 2>&1) &
-pids+=($!)
-for _ in $(seq 1 600); do
-  gnokey query -remote "$RPC" vm/qfile -data gno.land/r/sys/users >/dev/null 2>&1 && break
-  sleep 1
-done
-gnokey query -remote "$RPC" vm/qfile -data gno.land/r/sys/users >/dev/null || { tail -30 "$WORK/node.log"; die "node did not start"; }
-ok "node up"
-
-addkey() { printf '%s\n\n' "$SEED" | gnokey add -home "$KEYS" -recover -index "$2" -insecure-password-stdin "$1" >/dev/null 2>&1; }
-addr()   { gnokey list -home "$KEYS" | sed -n "s/.* $1 (local) - addr: \([^ ]*\) .*/\1/p"; }
-names=(keeper host alice bob reporter challenger elder1 elder2 elder3 seer)
-for i in "${!names[@]}"; do addkey "${names[$i]}" "$i"; done
-declare -A A
-for n in "${names[@]}"; do A[$n]="$(addr "$n")"; done
-KEEPER="${A[keeper]}"
+startnode
+if [ "${INERT:-1}" = 1 ]; then
+  # Like Onyx: new packages are parked ("inert") until the gpao oracle,
+  # the only approver, type-checks them and sends MsgEnablePackage.
+  kill "$NODE"; wait "$NODE" 2>/dev/null || true
+  jq --arg a "$APPROVER" '.app_state.vm.params.code_submission_policy = "inert"
+    | .app_state.vm.params.pkg_approvers = [$a]
+    | .app_state.balances += [$a + "=1000000000000ugnot"]' "$WORK/genesis.json" >"$WORK/g.json"
+  mv "$WORK/g.json" "$WORK/genesis.json"
+  rm -rf "$WORK/node/db" "$WORK/node/secrets/priv_validator_state.json" # keep the validator key
+  startnode
+  GPAO_PASSWORD=approverpw gpao --remote http://127.0.0.1:26657 --chain-id "$CHAIN" --home "$WORK/approver" --key approver \
+    --gno-root "$GNO" --status-listen 127.0.0.1:8546 >"$WORK/gpao.log" 2>&1 &
+  pids+=($!)
+  [ "$(gnokey query -remote "$RPC" params/vm:p:code_submission_policy | sed -n 's/^data: "\(.*\)"$/\1/p')" = inert ] ||
+    die "the node is not running the inert policy"
+  ok "node up with Onyx's inert code-submission policy and gpao as the only approver"
+else
+  ok "node up"
+fi
 
 for n in "${names[@]}"; do
   [ "$n" = keeper ] && continue
   echo "" | gnokey maketx send -home "$KEYS" -send 200000000ugnot -to "${A[$n]}" -gas-fee ${FEE}ugnot -gas-wanted 2000000 \
-    -broadcast -chainid "$CHAIN" -remote "$RPC" -insecure-password-stdin keeper >/dev/null 2>&1
+    -broadcast -chainid "$CHAIN" -remote "$RPC" -insecure-password-stdin keeper >"$WORK/fund.log" 2>&1 ||
+    { grep -E "Data:|error" "$WORK/fund.log" | head -5; die "funding $n failed"; }
 done
 ok "funded 9 players from the genesis account"
 
 step "Deploying with scripts/deploy.sh (NS = the deployer's address)"
-NS="$KEEPER" KEY=keeper PASSWORD="" GNOKEY_HOME="$KEYS" REMOTE="$RPC" CHAINID="$CHAIN" GAS_FEE=10000000ugnot \
-  bash "$ROOT/scripts/deploy.sh" | sed 's/^/  /'
+NS="$KEEPER" KEY=keeper PASSWORD="" GNOKEY_HOME="$KEYS" REMOTE="$RPC" CHAINID="$CHAIN" \
+  bash "$ROOT/scripts/deploy.sh" 2>&1 | sed 's/^/  /' || { [ -f "$WORK/gpao.log" ] && tail -20 "$WORK/gpao.log"; die "deploy failed"; }
 PKG="gno.land/r/$KEEPER/seerhall/hall"
 ok "deployed $PKG"
+
+gnoweb -remote 127.0.0.1:26657 -chainid "$CHAIN" -bind 127.0.0.1:8888 >"$WORK/gnoweb.log" 2>&1 &
+pids+=($!)
+for _ in $(seq 1 60); do curl -sf http://127.0.0.1:8888/ >/dev/null && break; sleep 1; done
+mkdir -p "$SHOTS"
+browser() { ONLY="$1" BASE="http://127.0.0.1:8888/r/$KEEPER/seerhall/hall" ALICE="${A[alice]}" SHOTS="$SHOTS" \
+  node "$ROOT/scripts/browser-check.js" | sed 's/^/  /'; }
 
 # call <signer> <func> [args...]   (SEND=<ugnot> attaches coins)
 call() {
@@ -149,6 +186,8 @@ refuse "forecasters cannot judge" alice Vote 2 no
 refuse "parties to the dispute cannot judge it" reporter Vote 2 no
 refuse "forecasters cannot judge" seer Vote 2 no
 refuse "jurors need level 3" keeper Vote 2 no
+browser question-vote
+ok "the jury vote form renders in gnoweb with three choices"
 must elder1 Vote 2 no
 must elder2 Vote 2 no
 must elder3 Vote 2 yes
@@ -170,6 +209,8 @@ expect "elder1: quarter of the reporter's deposit" "$(( $(bal "${A[elder1]}") - 
 expect "elder2: quarter of the reporter's deposit" "$(( $(bal "${A[elder2]}") - e20 ))" "$((BOND / 4))"
 expect "elder3 (minority): nothing" "$(( $(bal "${A[elder3]}") - e30 ))" "0"
 
+expect "nothing left to score (small questions score in Finalize)" "$(qeval 'NeedsScoring()')" ""
+
 step "Scores"
 # alice: 90% YES on #1 (+2400), 20% on #2 which was NO (+2100)
 expect "alice rating|level|title|honor|forecasts|scored" "$(qeval "PlayerInfo(\"${A[alice]}\")")" "4500|2|Hedge Seer|0|3|2"
@@ -189,11 +230,7 @@ render "q/3" | grep -q '<gno-form exec="Forecast">' && ok "#3 page has the forec
 render "p/${A[alice]}" | grep -q "data:image/svg+xml;base64," && ok "alice's page draws her gnome" || die "player page"
 
 step "gnoweb in a browser"
-gnoweb -remote 127.0.0.1:26657 -chainid "$CHAIN" -bind 127.0.0.1:8888 >"$WORK/gnoweb.log" 2>&1 &
-pids+=($!)
-for _ in $(seq 1 60); do curl -sf http://127.0.0.1:8888/ >/dev/null && break; sleep 1; done
-mkdir -p "$SHOTS"
-BASE="http://127.0.0.1:8888/r/$KEEPER/seerhall/hall" ALICE="${A[alice]}" SHOTS="$SHOTS" node "$ROOT/scripts/browser-check.js" | sed 's/^/  /'
+browser ""
 ok "pages render in gnoweb (screenshots in ${SHOTS#$ROOT/})"
 
 printf '\n\033[1;32mAll %d end-to-end checks passed.\033[0m\n' "$pass"

@@ -1,6 +1,7 @@
 package hall
 
 import (
+	"chain/runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -168,6 +169,11 @@ func renderQuestion(q *Question) string {
 	}
 
 	b.WriteString(actions(q, t))
+	if q.needsScoring() {
+		b.WriteString("## Scoring\n\n" + strconv.Itoa(q.scored) + " of " + strconv.Itoa(n) +
+			" forecasts are scored so far; each call scores the next " + strconv.Itoa(ScoreBatch) + ". Anyone can run it.\n\n" +
+			"<gno-form exec=\"Score\">\n  <gno-input name=\"id\" type=\"number\" value=\"" + id + "\" readonly=\"true\" />\n</gno-form>\n\n")
+	}
 
 	if n > 0 {
 		b.WriteString("## Forecasts\n\n| seer | forecast | points |\n|---|---:|---:|\n")
@@ -198,6 +204,9 @@ func actions(q *Question, t int64) string {
 		b.WriteString("## Report the outcome\n\nThe event is due. Report it with a deposit of " + gnot(q.Bond) +
 			"; it is returned if nobody successfully challenges you within " + dur(q.ChallengeSecs) + ".\n\n")
 		b.WriteString(depositCmd("Report", id, q.Bond))
+		if t >= q.ResolveAt+q.StaleSecs {
+			b.WriteString(finalizeForm(id, "Nobody reported it within "+dur(q.StaleSecs)+" of its resolve time, so anyone can annul it."))
+		}
 	case "reported":
 		if t < q.ReportedAt+q.ChallengeSecs {
 			b.WriteString("## Disagree? Challenge it\n\nOpen until " + when(q.ReportedAt+q.ChallengeSecs) + ". A challenge needs the same deposit, " +
@@ -238,7 +247,7 @@ func depositCmd(fn, id string, bond int64) string {
 		send = " -send " + strconv.FormatInt(bond, 10) + "ugnot"
 	}
 	return "```sh\ngnokey maketx call -pkgpath " + pkgPath + " -func " + fn + " -args " + id + " -args <yes|no|invalid>" +
-		send + " -gas-fee 1000000ugnot -gas-wanted 50000000 -broadcast -chainid <chain-id> -remote <rpc> <your-key>\n```\n\n"
+		send + " -gas-fee 1000000ugnot -gas-wanted 50000000 -broadcast -chainid " + runtime.ChainID() + " -remote <rpc> <your-key>\n```\n\n"
 }
 
 func renderPlayer(addr address) string {

@@ -91,6 +91,12 @@ func finalize(cur realm, id int) {
 	Finalize(cross(cur), id)
 }
 
+func scoreNext(cur realm, who address, id int) {
+	testing.SetRealm(testing.NewUserRealm(who))
+	send(0)
+	Score(cross(cur), id)
+}
+
 func addHost(cur realm, who, h address) {
 	testing.SetRealm(testing.NewUserRealm(who))
 	send(0)

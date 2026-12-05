@@ -9,13 +9,17 @@ const pages = [
   { name: 'question-jury', path: ':q/2', want: ['decided by the jury', 'Forecasts'] },
   { name: 'player', path: `:p/${alice}`, want: ['Level 2', 'Hedge Seer', 'Recent results'], gnome: true },
   { name: 'rules', path: ':rules', want: ['Brier score', 'Settling outcomes'] },
+  // Only while #2 is being voted on (ONLY=question-vote).
+  { name: 'question-vote', path: ':q/2', want: ['Jury vote', 'Your verdict'], radios: 3, live: true },
 ];
+const only = process.env.ONLY;
 
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2 });
   let failed = false;
   for (const p of pages) {
+    if (only ? p.name !== only : p.live) continue;
     const res = await page.goto(base + p.path, { waitUntil: 'networkidle' });
     const text = await page.innerText('body');
     const problems = [];
@@ -24,6 +28,10 @@ const pages = [
     if (p.form) {
       const inputs = await page.locator('form input[name="prob"]').count();
       if (inputs !== 1) problems.push('forecast form not rendered');
+    }
+    if (p.radios) {
+      const radios = await page.locator('form input[type="radio"][name="outcome"]').count();
+      if (radios !== p.radios) problems.push(`vote form has ${radios} options, want ${p.radios}`);
     }
     const svgs = await page.locator('img[src^="data:image/svg+xml"]').count();
     if (p.gnome && svgs < 1) problems.push('gnome image not rendered');

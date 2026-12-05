@@ -1,6 +1,7 @@
 package hall
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -229,7 +230,10 @@ func TestJuryByLevel(cur realm, t *testing.T) {
 func TestStaleQuestionIsAnnulled(cur realm, t *testing.T) {
 	setup(cur)
 	id := newQuestion(cur)
-	wait(240)
+	// Shortening the stale window later does not affect this question.
+	setParams(cur, admin, bond, 600, 600, 60, 3, false)
+	defer setParams(cur, admin, bond, 600, 600, 3600, 3, false)
+	wait(240 + 120)
 	uassert.AbortsContains(t, cur, "waiting for a report", func() { finalize(cur, id) })
 	wait(3600)
 	finalize(cur, id)
@@ -267,4 +271,65 @@ func TestLeaderboardOrder(t *testing.T) {
 	uassert.True(t, ratingKey(0) < ratingKey(7))
 	uassert.True(t, ratingKey(-7301) < ratingKey(-2))
 	uassert.True(t, ratingKey(2499) < ratingKey(1<<40))
+}
+
+// The leaderboard holds each scored player once, and nobody unscored.
+func TestBoardHoldsScoredPlayersOnce(cur realm, t *testing.T) {
+	setup(cur)
+	lurker := testutils.TestAddress("lurker")
+	a := newQuestion(cur)
+	b := newQuestion(cur)
+	open := newQuestion(cur)
+	forecast(cur, alice, a, 80)
+	forecast(cur, alice, b, 30)
+	forecast(cur, lurker, open, 50)
+	wait(240)
+	report(cur, rep, a, "yes", bond)
+	report(cur, rep, b, "no", bond)
+	wait(600)
+	finalize(cur, a)
+	finalize(cur, b)
+
+	entries := map[address]int{}
+	board.Iterate("", "", func(_ string, v any) bool {
+		entries[v.(address)]++
+		return false
+	})
+	uassert.Equal(t, 1, entries[alice])
+	uassert.Equal(t, 0, entries[lurker])
+	uassert.Equal(t, 0, entries[rep]) // honor alone does not put you on the board
+	uassert.True(t, board.Has(ratingKey(rating(alice))+alice.String()))
+}
+
+// Settlement pays out at once; scoring a big question takes several calls.
+func TestScoringInBatches(cur realm, t *testing.T) {
+	setup(cur)
+	id := newQuestion(cur)
+	n := ScoreBatch*2 + 5
+	for i := 0; i < n; i++ {
+		forecast(cur, testutils.TestAddress("crowd"+strconv.Itoa(i)), id, 70)
+	}
+	wait(240)
+	report(cur, rep, id, "yes", bond)
+	wait(600)
+	before := ugnot(rep)
+	finalize(cur, id)
+	uassert.Equal(t, int64(bond), ugnot(rep)-before) // the deposit is paid with the first batch
+	q := getQuestion(id)
+	uassert.Equal(t, ScoreBatch, q.scored)
+	uassert.Equal(t, strconv.Itoa(id), NeedsScoring())
+	uassert.True(t, strings.Contains(Render("q/"+strconv.Itoa(id)), `<gno-form exec="Score">`))
+
+	scoreNext(cur, nobody, id)
+	scoreNext(cur, nobody, id)
+	uassert.Equal(t, n, q.scored)
+	uassert.Equal(t, "", NeedsScoring())
+	uassert.AbortsContains(t, cur, "nothing left to score", func() { scoreNext(cur, nobody, id) })
+	// every forecaster was scored exactly once: 70% on YES is +1600
+	for i := 0; i < n; i++ {
+		p := getPlayer(testutils.TestAddress("crowd" + strconv.Itoa(i)))
+		uassert.Equal(t, 1, p.Scored)
+		uassert.Equal(t, int64(1600), p.Rating)
+	}
+	uassert.False(t, strings.Contains(Render("q/"+strconv.Itoa(id)), `<gno-form exec="Score">`))
 }

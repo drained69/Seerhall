@@ -60,7 +60,10 @@ off-chain component.
    sides. Correct reports and challenges earn +1 honor, wrong ones −1, and
    only seers with honor ≥ 0 can sit on a jury.
 5. **Level up.** When a question settles YES or NO, every forecaster is
-   scored.
+   scored. `Finalize` settles the outcome, pays every deposit and scores
+   the first 10 forecasters. On bigger questions anyone (the page shows a
+   button, and the bot does it) calls `Score(id)` for each next batch of
+   10, so settling never depends on how many people forecast.
 
 Questions are created by **hosts** that the admin appoints, so the tavern
 isn't flooded with spam. Hosts can't forecast their own questions. A
@@ -94,8 +97,9 @@ your **level** is `1 + isqrt(rating / 2500)`, capped at 10:
 | 3 | 10000 | Lantern Bearer: can sit on juries, gnome gets a lantern |
 | 4 | 22500 | Star Reader |
 | 5 | 40000 | Oracle: gnome gets a star |
-| 7 | 90000 | High Oracle: gold trim |
-| 10 | 202500 | Archseer |
+| 6 | 62500 | High Oracle |
+| 7 | 90000 | Archseer: gold trim |
+| 10 | 202500 | Archseer (the top level) |
 
 Because the levels are quadratic, the jury is made of people with a long
 record of calibrated forecasts, not people who got lucky once.
@@ -114,7 +118,10 @@ honesty is the unique best strategy.
 | admin-only parameters with bounds; admin can be transferred | `TestAdmin` |
 | user text cannot inject markdown, links, HTML or gnoweb forms | `TestRenderEscapesQuestionText` |
 | scoring is proper; levels are monotonic | `TestProper`, `TestLevels` |
-| bounded work per tx: ≤300 forecasters per question, ≤51 jurors, 20 results of history, paged rendering | constants in `hall.gno` (not separately tested) |
+| settling and paying deposits never depends on the number of forecasters; scoring runs in batches of 10, each forecaster exactly once | `TestScoringInBatches`, `scripts/stress.sh` |
+| the leaderboard holds only scored players, once each (unscored accounts cannot bloat it) | `TestBoardHoldsScoredPlayersOnce` |
+| parameter changes never affect questions already asked (deposit and all windows are copied) | `TestAdmin`, `TestStaleQuestionIsAnnulled` |
+| bounded work per tx: ≤300 forecasters per question, ≤51 jurors, 20 results of history, capped scans on every page and query | `scripts/stress.sh` (300 forecasters) |
 
 ## Gno features used
 
@@ -145,7 +152,7 @@ Build the Onyx toolchain into `.work/`:
 scripts/setup.sh
 ```
 
-Then lint, run the unit tests (18), and check that every import exists on Onyx:
+Then lint, run the unit tests (20), and check that every import exists on Onyx:
 
 ```bash
 scripts/test.sh
@@ -157,38 +164,67 @@ The full game on a local node takes about two minutes:
 scripts/e2e.sh
 ```
 
-`e2e.sh` starts a real `gnoland` node at Onyx's commit. It then:
+`e2e.sh` starts a real `gnoland` node at Onyx's commit, configured like
+Onyx: the inert code-submission policy, with the real `gpao` oracle
+(built from the same commit) as the only package approver. It then:
 
-- deploys with `deploy.sh` (`addpkg`, the same as on Onyx);
+- deploys with the unmodified `deploy.sh`; gpao type-checks both packages
+  and enables them, as it will on Onyx;
 - plays three questions with 10 keys: forecasts, a bot player, an
   unchallenged report, and a false report that gets challenged and
   overturned by a jury of elders;
 - checks every balance change to the ugnot;
 - checks every score, level and honor;
-- serves gnoweb and checks the pages in headless Chromium.
+- serves gnoweb and checks the pages in headless Chromium, including the
+  jury vote form while the vote is open.
 
 The screenshots in `docs/screens/` come from that run. Last result:
-**All 43 end-to-end checks passed.**
+**All 45 end-to-end checks passed.**
+
+At the limits, with 300 forecasters on one question (the realm's maximum):
+
+```bash
+N=300 scripts/stress.sh
+```
+
+| step | gas |
+|---|---|
+| `Forecast` | 7.6M (first) to 13.5M (300th) |
+| `Report` | 7.2M |
+| `Finalize` (settles, pays deposits, scores 10) | 28.7M |
+| `Score` (29 calls) | at most 53M each |
+
+Every forecaster is scored exactly once, and every page still renders.
+`SCORER=bot` lets the agent bot do the scoring instead.
 
 ## Deploy to Onyx
 
-1. Create a key and fund it from the Onyx faucet (the *Faucet* link in the gnoweb footer). A
-   deployment costs about 8 GNOT in storage deposits plus gas.
-2. Deploy under your namespace. `NS` is your registered username or your
-   g1 address, and the deployer becomes the admin and the first host:
+1. Create a key and fund it from the Onyx faucet (the *Faucet* link in the
+   gnoweb footer). Budget about 10 GNOT: about 8 GNOT of storage deposits
+   plus 1 GNOT of fees per package.
+2. Deploy under your namespace. `NS` is your g1 address, which Onyx always
+   accepts, or a username you registered with `r/sys/namereg/v0`. The
+   deployer becomes the admin and the first host:
 
    ```bash
-   NS=<your namespace> KEY=<your key> scripts/deploy.sh
+   NS=<your g1 address> KEY=<your key> scripts/deploy.sh
    ```
 
    Onyx stores new packages inert until its approval oracle (gpao)
-   type-checks them, usually within a few blocks. The script waits for
-   that, and skips packages that are already live.
+   type-checks and enables them, usually within a few blocks. The script
+   waits for that, and skips packages that are already live. This exact
+   flow is rehearsed by `scripts/e2e.sh` with the real gpao: enabling takes
+   about 9M gas for `score` and 24M for `hall`, well under gpao's 100M
+   budget. If a transaction is refused for an insufficient fee (the gas
+   price rises with load), rerun with `GAS_FEE=2000000ugnot`.
 3. Add your first questions from the realm's *Actions* tab
    (`Ask(title, details, closeAt, resolveAt)`, with dates like
    `2027-06-30`), or with gnokey.
-4. Optionally add more hosts and elders (`AddHost`, `AddElder`). Elders
-   seed the jury until enough players reach level 3.
+4. Add elders (`AddElder`) to seed the jury until players reach level 3,
+   and more hosts if you like (`AddHost`). Non-elder jurors need a
+   username from `r/sys/namereg/v0` (it costs a registration fee, which is
+   the point: it makes fake jurors expensive). If registration is paused on
+   the network, turn the requirement off with `SetParams`.
 
 ## Agents
 
@@ -214,7 +250,7 @@ everyone else. A well-calibrated agent levels up and can then judge.
 ```
 gno/p/seerhall/score/   scoring, levels, titles, SVG gnome (pure package)
 gno/r/seerhall/hall/    the game: questions, forecasts, resolution, jury, UI, API
-scripts/                setup, test, deploy, bot, e2e, browser-check
+scripts/                setup, test, deploy, bot, e2e (Onyx rules + gpao), stress, browser-check
 docs/                   screenshots, demo video script
 covenant/               an earlier, unrelated experiment (session-key policies), kept for reference
 ```

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# A Seerhall player: forecasts every open question it has not forecast yet.
+# A Seerhall player: forecasts every open question it has not forecast yet,
+# then scores settled questions that still have forecasts to grade.
 #
 #   KEY=<gnokey key> PKG=gno.land/r/<ns>/seerhall/hall scripts/bot.sh
 #
@@ -28,7 +29,7 @@ qeval() { # prints the Go value of a qeval, unquoting strings
 }
 
 ids="$(qeval 'OpenQuestions()')"
-[ -n "$ids" ] || { echo "no open questions"; exit 0; }
+[ -n "$ids" ] || echo "no open questions"
 for id in ${ids//,/ }; do
   if [ "$(qeval "ForecastOf($id, \"$ME\")")" != "0" ]; then
     echo "#$id: already forecast"
@@ -47,7 +48,21 @@ for id in ${ids//,/ }; do
   if ! out="$(printf '%s\n' "${PASSWORD:-}" | gnokey maketx call "${home[@]}" -pkgpath "$PKG" -func Forecast -args "$id" -args "$p" \
     -gas-fee "$GAS_FEE" -gas-wanted 50000000 -broadcast -chainid "$CHAINID" -remote "$REMOTE" \
     -insecure-password-stdin "$KEY" 2>&1)"; then
-    echo "$out" | tail -5 >&2
-    exit 1
+    echo "#$id: forecast failed:" >&2
+    echo "$out" | grep -E "Data:|panic:" | head -2 >&2
+    failed=1
   fi
 done
+
+# Settled questions with forecasts left to grade: score them, so every
+# forecaster (this bot included) gets their points.
+todo="$(qeval 'NeedsScoring()')"
+for id in ${todo//,/ }; do
+  while [ "$(qeval 'NeedsScoring()' | tr ',' '\n' | grep -cx "$id")" = 1 ]; do
+    echo "#$id: scoring the next batch"
+    printf '%s\n' "${PASSWORD:-}" | gnokey maketx call "${home[@]}" -pkgpath "$PKG" -func Score -args "$id" \
+      -gas-fee "$GAS_FEE" -gas-wanted 100000000 -broadcast -chainid "$CHAINID" -remote "$REMOTE" \
+      -insecure-password-stdin "$KEY" >/dev/null 2>&1 || { echo "#$id: scoring failed" >&2; failed=1; break; }
+  done
+done
+exit "${failed:-0}"

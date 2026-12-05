@@ -46,6 +46,7 @@ func Ask(cur realm, title, details, closeAt, resolveAt string) int {
 		ID: lastID, Title: title, Details: details, Host: caller,
 		CreatedAt: t, CloseAt: c, ResolveAt: r,
 		Bond: params.Bond, ChallengeSecs: params.ChallengeSecs, VoteSecs: params.VoteSecs,
+		StaleSecs: params.StaleSecs,
 	}
 	questions.Set(qkey(q.ID), q)
 	chain.Emit("QuestionAsked", "id", strconv.Itoa(q.ID), "host", caller.String())

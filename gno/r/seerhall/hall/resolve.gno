@@ -136,7 +136,7 @@ func Finalize(cur realm, id int) {
 		honor(q.Reporter, 1)
 		settle(q, q.Reported, "reported, unchallenged")
 	default:
-		if t < q.ResolveAt+params.StaleSecs {
+		if t < q.ResolveAt+q.StaleSecs {
 			panic("question #" + strconv.Itoa(id) + " is waiting for a report")
 		}
 		settle(q, Invalid, "nobody reported it in time")
@@ -221,24 +221,53 @@ func judge(cur realm, q *Question) {
 	settle(q, verdict, "decided by the jury ("+strconv.Itoa(best)+" of "+strconv.Itoa(q.votes.Size())+" votes)")
 }
 
-// settle records the outcome and scores every forecast on YES or NO.
+// settle records the outcome and scores the first batch of forecasts on
+// YES or NO; Score grades the rest.
 func settle(q *Question, o Outcome, note string) {
 	q.Final, q.FinalAt, q.Note = o, now(), note
-	if o == Yes || o == No {
-		q.forecasts.Iterate("", "", func(k string, v any) bool {
-			p := mustPlayer(address(k))
-			prob := v.(int)
-			pts := score.Points(prob, o == Yes)
-			addRating(p, pts)
-			p.Scored++
-			p.History = append(p.History, Result{QID: q.ID, Prob: prob, Outcome: o, Points: pts})
-			if len(p.History) > HistoryLen {
-				p.History = p.History[len(p.History)-HistoryLen:]
-			}
-			return false
-		})
-	}
 	chain.Emit("Settled", "id", strconv.Itoa(q.ID), "outcome", o.String())
+	scoreBatch(q)
+}
+
+// Score grades the next batch of forecasts on a settled question. Anyone
+// can call it until every forecast is scored (the question page shows when
+// it is needed).
+func Score(cur realm, id int) {
+	noCoins(cur)
+	q := getQuestion(id)
+	if !q.needsScoring() {
+		panic("question #" + strconv.Itoa(id) + " has nothing left to score")
+	}
+	scoreBatch(q)
+}
+
+func scoreBatch(q *Question) {
+	if !q.needsScoring() {
+		return
+	}
+	start := ""
+	if q.scoreAfter != "" {
+		start = q.scoreAfter + "\x00" // keys sort after the last one scored
+	}
+	n := 0
+	q.forecasts.Iterate(start, "", func(k string, v any) bool {
+		p := mustPlayer(address(k))
+		prob := v.(int)
+		pts := score.Points(prob, q.Final == Yes)
+		addRating(p, pts)
+		p.Scored++
+		p.History = append(p.History, Result{QID: q.ID, Prob: prob, Outcome: q.Final, Points: pts})
+		if len(p.History) > HistoryLen {
+			p.History = p.History[len(p.History)-HistoryLen:]
+		}
+		q.scoreAfter = k
+		q.scored++
+		n++
+		return n >= ScoreBatch
+	})
+	if !q.needsScoring() {
+		chain.Emit("Scored", "id", strconv.Itoa(q.ID), "forecasts", strconv.Itoa(q.scored))
+	}
 }
 
 func honor(a address, d int64) { mustPlayer(a).Honor += d }

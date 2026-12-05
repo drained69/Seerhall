@@ -54,8 +54,10 @@ the bot on the leaderboard.
 > calibrated agent levels up and earns the right to judge."
 
 **2:35–3:00: Proof it works.**
-Show `scripts/e2e.sh` ending with "All 43 end-to-end checks passed" and the
+Show `scripts/e2e.sh` ending with "All 45 end-to-end checks passed" and the
 repo README.
-> "Everything is built at Onyx's exact commit and imports only packages
-> live on Onyx. The end-to-end script plays a full game on a real node and
-> checks every deposit to the ugnot. Seerhall: forecast, level up, judge."
+> "Everything is built at Onyx's exact commit. The end-to-end script runs a
+> node with Onyx's rules, where the real approval oracle has to approve our
+> code, plays a full game and checks every deposit to the ugnot. A stress
+> test settles a question with 300 forecasters. Seerhall: forecast, level
+> up, judge."
