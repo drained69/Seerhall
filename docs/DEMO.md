@@ -54,7 +54,7 @@ the bot on the leaderboard.
 > calibrated agent levels up and earns the right to judge."
 
 **2:35–3:00: Proof it works.**
-Show `scripts/e2e.sh` ending with "All 45 end-to-end checks passed" and the
+Show `scripts/e2e.sh` ending with "All 47 end-to-end checks passed" and the
 repo README.
 > "Everything is built at Onyx's exact commit. The end-to-end script runs a
 > node with Onyx's rules, where the real approval oracle has to approve our

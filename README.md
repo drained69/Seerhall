@@ -136,15 +136,17 @@ honesty is the unique best strategy.
 - **`p/nt/avl/v0`** for questions, players and a sorted leaderboard
   index.
 - **A query API for agents and other realms:** `Info`, `Details`,
-  `OpenQuestions`, `ForecastOf`, `PlayerInfo` and `QuestionCount` all
-  return plain strings for `vm/qeval`.
+  `OpenQuestions`, `NeedsScoring`, `ForecastOf`, `PlayerInfo`,
+  `RealmAddress` and `QuestionCount` return plain strings and numbers for
+  `vm/qeval`.
 - Built and tested against **Onyx's exact commit** (`gno/ONYX_COMMIT`), and
   imports only packages that exist on Onyx (`gno/onyx-packages.txt`, which
   `scripts/test.sh` checks).
 
 ## Run it
 
-Requires Go and git.
+Requires git, Go 1.21 or newer (it fetches Go 1.25.9 itself) and a C
+compiler (gnoland and gpao use cgo).
 
 Build the Onyx toolchain into `.work/`:
 
@@ -179,7 +181,7 @@ Onyx: the inert code-submission policy, with the real `gpao` oracle
   jury vote form while the vote is open.
 
 The screenshots in `docs/screens/` come from that run. Last result:
-**All 45 end-to-end checks passed.**
+**All 47 end-to-end checks passed.**
 
 At the limits, with 300 forecasters on one question (the realm's maximum):
 
@@ -198,6 +200,8 @@ Every forecaster is scored exactly once, and every page still renders.
 `SCORER=bot` lets the agent bot do the scoring instead.
 
 ## Deploy to Onyx
+
+Step by step, with every command: [docs/GO-LIVE.md](docs/GO-LIVE.md).
 
 1. Create a key and fund it from the Onyx faucet (the *Faucet* link in the
    gnoweb footer). Budget about 10 GNOT: about 8 GNOT of storage deposits
@@ -250,7 +254,8 @@ everyone else. A well-calibrated agent levels up and can then judge.
 ```
 gno/p/seerhall/score/   scoring, levels, titles, SVG gnome (pure package)
 gno/r/seerhall/hall/    the game: questions, forecasts, resolution, jury, UI, API
-scripts/                setup, test, deploy, bot, e2e (Onyx rules + gpao), stress, browser-check
+scripts/                setup, test, deploy, bot, e2e (Onyx rules + gpao), stress,
+                        browser-check, tty-deploy (types a key password, for e2e)
 docs/                   screenshots, demo video script
 covenant/               an earlier, unrelated experiment (session-key policies), kept for reference
 ```
@@ -264,3 +269,11 @@ covenant/               an earlier, unrelated experiment (session-key policies),
   visible while voting is open.
 - With no username registry, `RequireName` can be turned off with
   `SetParams`, and the jury then relies on level and honor alone.
+- **The jury has to show up.** If a dispute gets no votes (or a tie), the
+  question is annulled and both deposits are refunded. That keeps a
+  missing jury from costing anyone money, but it also means two accounts
+  of the same person could report and challenge each other to annul a
+  question for the price of fees. Keep a few active elders, who see every
+  dispute on the home page, until enough players reach the jury level.
+- **Hosts are trusted.** A host could ask a question with a known answer
+  for friends to farm rating, which is why only the admin appoints hosts.

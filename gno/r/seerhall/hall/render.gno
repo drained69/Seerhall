@@ -316,12 +316,19 @@ func renderRules() string {
 		"1. After the event, anyone **reports** the outcome (YES, NO or INVALID) with a deposit (" + gnot(params.Bond) + ").\n" +
 		"2. Anyone who disagrees can **challenge** within " + dur(params.ChallengeSecs) + " with the same deposit.\n" +
 		"3. Unchallenged reports stand and the deposit is returned. Challenged ones go to the **jury** for " + dur(params.VoteSecs) + ".\n" +
-		"4. Jurors are seers of level " + strconv.Itoa(params.JuryMinLevel) + "+ with a registered username, or elders, who did not forecast the question and have no negative honor.\n" +
+		"4. Jurors are seers of level " + strconv.Itoa(params.JuryMinLevel) + "+" + nameRule() + ", or elders, who did not forecast the question and have no negative honor.\n" +
 		"5. The majority decides. The losing side's deposit goes half to the winning side and half to the majority jurors; if neither side was right, the jurors take both. A tie or no votes annuls the question and refunds both.\n" +
 		"6. Being on the right side earns +1 honor, the wrong side −1.\n\n" +
 		"INVALID or annulled questions are not scored. Questions nobody reports within " + dur(params.StaleSecs) + " of their resolve time are annulled.\n\n" +
 		"## Who asks the questions\n\nQuestions come from **hosts** (communities, DAOs, projects that need forecasts), so nobody can farm points on questions they invented. " +
 		"Hosts cannot forecast on their own questions.\n"
+}
+
+func nameRule() string {
+	if params.RequireName {
+		return " with a registered username"
+	}
+	return ""
 }
 
 // --- formatting helpers

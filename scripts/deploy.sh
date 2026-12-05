@@ -66,11 +66,13 @@ deploy() { # <dir> <pkgpath>
     return
   fi
   echo "== deploying $2"
-  local pw=()
-  [ -z "${PASSWORD+x}" ] || pw=(-insecure-password-stdin)
-  printf '%s\n' "${PASSWORD:-}" | gnokey maketx addpkg "${home[@]}" "${pw[@]}" -pkgdir "$1" -pkgpath "$2" \
-    -gas-fee "$GAS_FEE" -gas-wanted "$GAS_WANTED" \
-    -broadcast -chainid "$CHAINID" -remote "$REMOTE" "$KEY"
+  local tx=(gnokey maketx addpkg "${home[@]}" -pkgdir "$1" -pkgpath "$2"
+    -gas-fee "$GAS_FEE" -gas-wanted "$GAS_WANTED" -broadcast -chainid "$CHAINID" -remote "$REMOTE")
+  if [ -n "${PASSWORD+x}" ]; then
+    printf '%s\n' "$PASSWORD" | "${tx[@]}" -insecure-password-stdin "$KEY"
+  else
+    "${tx[@]}" "$KEY" # gnokey asks for the key password on the terminal
+  fi
   # Inert-policy chains enable the package a few blocks later.
   for _ in $(seq 1 60); do
     live "$2" && { echo "   live"; return; }

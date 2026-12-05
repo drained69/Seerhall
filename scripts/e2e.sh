@@ -96,6 +96,20 @@ NS="$KEEPER" KEY=keeper PASSWORD="" GNOKEY_HOME="$KEYS" REMOTE="$RPC" CHAINID="$
 PKG="gno.land/r/$KEEPER/seerhall/hall"
 ok "deployed $PKG"
 
+step "The same deploy as a person would type it: a password-protected key, no PASSWORD variable"
+printf '%s\n%s\n%s\n' "$SEED" devpass123 devpass123 | gnokey add -home "$KEYS" -recover -index 60 -insecure-password-stdin dev >/dev/null 2>&1
+DEV="$(addr dev)"
+echo "" | gnokey maketx send -home "$KEYS" -send 50000000ugnot -to "$DEV" -gas-fee ${FEE}ugnot -gas-wanted 2000000 \
+  -broadcast -chainid "$CHAIN" -remote "$RPC" -insecure-password-stdin keeper >/dev/null 2>&1 || die "funding dev"
+(unset PASSWORD; NS="$DEV" KEY=dev GNOKEY_HOME="$KEYS" REMOTE="$RPC" CHAINID="$CHAIN" \
+  python3 "$ROOT/scripts/tty-deploy.py" devpass123 "$ROOT/scripts/deploy.sh") >"$WORK/tty-deploy.log" 2>&1 ||
+  { tail -20 "$WORK/tty-deploy.log"; die "interactive deploy failed"; }
+gnokey query -remote "$RPC" vm/qrender -data "gno.land/r/$DEV/seerhall/hall:" | grep -q "# Seerhall" ||
+  die "the interactively deployed realm does not render"
+[ "$(gnokey query -remote "$RPC" vm/qeval -data "gno.land/r/$DEV/seerhall/hall.QuestionCount()" | sed -n 's/^data: (\([0-9]*\) int)$/\1/p')" = 0 ] ||
+  die "the interactively deployed realm is not callable"
+ok "deployed interactively under $DEV (password typed at the prompt, approved by gpao)"
+
 gnoweb -remote 127.0.0.1:26657 -chainid "$CHAIN" -bind 127.0.0.1:8888 >"$WORK/gnoweb.log" 2>&1 &
 pids+=($!)
 for _ in $(seq 1 60); do curl -sf http://127.0.0.1:8888/ >/dev/null && break; sleep 1; done
@@ -208,6 +222,8 @@ expect "challenger: deposit back + half the reporter's" "$(( $(bal "${A[challeng
 expect "elder1: quarter of the reporter's deposit" "$(( $(bal "${A[elder1]}") - e10 ))" "$((BOND / 4))"
 expect "elder2: quarter of the reporter's deposit" "$(( $(bal "${A[elder2]}") - e20 ))" "$((BOND / 4))"
 expect "elder3 (minority): nothing" "$(( $(bal "${A[elder3]}") - e30 ))" "0"
+left="$(bal "$(qeval 'RealmAddress()')")"
+expect "the realm holds no leftover deposits" "${left:-0}" "0"
 
 expect "nothing left to score (small questions score in Finalize)" "$(qeval 'NeedsScoring()')" ""
 

@@ -333,3 +333,7 @@ func TestScoringInBatches(cur realm, t *testing.T) {
 	}
 	uassert.False(t, strings.Contains(Render("q/"+strconv.Itoa(id)), `<gno-form exec="Score">`))
 }
+
+func TestRealmAddress(t *testing.T) {
+	uassert.Equal(t, hallAddr.String(), RealmAddress())
+}

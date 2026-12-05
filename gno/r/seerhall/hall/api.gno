@@ -1,6 +1,7 @@
 package hall
 
 import (
+	"chain"
 	"strconv"
 	"strings"
 
@@ -78,6 +79,9 @@ func PlayerInfo(addr address) string {
 		strconv.FormatInt(honor, 10), strconv.Itoa(forecasts), strconv.Itoa(scored),
 	}, "|")
 }
+
+// RealmAddress is where deposits are held while questions are being settled.
+func RealmAddress() string { return chain.PackageAddress(pkgPath).String() }
 
 // QuestionCount returns the number of questions ever asked.
 func QuestionCount() int { return lastID }
