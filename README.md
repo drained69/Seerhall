@@ -92,6 +92,7 @@ Onyx's code-approval oracle and are live.
 | | |
 |---|---|
 | **App** | https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall |
+| **Website** | [`site/`](site/): a landing page that reads the live realm straight from the Onyx RPC (deploy with the *Pages* workflow) |
 | **A full jury round, played live** | [Question #4](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4): wrong report → challenge → jury vote → payouts → scoring |
 | Network | Onyx testnet, chain ID `onyx-1` |
 | RPC | `https://rpc.onyx.testnets.gno.land:443` |
@@ -242,6 +243,7 @@ Every function, page, event and error message is documented in
 │   ├── stress.sh              N forecasters on one question
 │   ├── browser-check.js       checks the gnoweb pages in headless Chromium
 │   └── tty-deploy.py          runs deploy.sh in a terminal, as a person would
+├── site/                      static landing page; reads live data from the Onyx RPC
 ├── docs/                      documentation and screenshots
 ├── .github/                   CI workflow, issue and pull request templates
 ├── Makefile                   setup, test, e2e, stress, deploy, bot

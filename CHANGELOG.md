@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the
 project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Website** (`site/`): a static landing page that reads questions and
+  stats live from the Onyx RPC with `vm/qeval`, draws the same gnomes as
+  the realm, and falls back to a link when the RPC is unreachable.
+- A GitHub Pages workflow that publishes `site/`.
+
 ## [1.0.0] - 2026-12-06
 
 First release, deployed on the gno.land Onyx testnet.
