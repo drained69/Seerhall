@@ -92,7 +92,7 @@ Onyx's code-approval oracle and are live.
 | | |
 |---|---|
 | **App** | https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall |
-| **Website** | [`site/`](site/): reads the live realm from the Onyx RPC and lets players forecast with the Adena wallet. Static, no backend ([hosting](docs/DEPLOY.md#10-host-the-website)) |
+| **Website** | https://buildguild0.vercel.app · [`site/`](site/): reads the live realm from the Onyx RPC and lets players forecast with the Adena wallet. Static, no backend ([hosting](docs/DEPLOY.md#10-host-the-website)) |
 | **A full jury round, played live** | [Question #4](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4): wrong report → challenge → jury vote → payouts → scoring |
 | Network | Onyx testnet, chain ID `onyx-1` |
 | RPC | `https://rpc.onyx.testnets.gno.land:443` |
