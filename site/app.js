@@ -162,7 +162,7 @@
   function relTime(unix) {
     const diff = unix - Date.now() / 1000;
     const abs = Math.abs(diff);
-    const units = [["day", 86400], ["hour", 3600], ["minute", 60]];
+    const units = [["year", 31536000], ["month", 2592000], ["day", 86400], ["hour", 3600], ["minute", 60]];
     const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
     for (const [unit, secs] of units) {
       if (abs >= secs) return rtf.format(Math.round(diff / secs), unit);
@@ -257,6 +257,8 @@
     console.warn("seerhall: live data unavailable:", err);
   }
 
+  let loaded = false;
+
   async function load() {
     try {
       const count = await qevalInt("QuestionCount()");
@@ -283,11 +285,15 @@
         $("hero-title").textContent = "No questions yet.";
       }
       renderBoard(questions);
+      loaded = true;
     } catch (err) {
-      renderOffline(err);
+      // A failed refresh keeps the last good data on screen.
+      if (!loaded) renderOffline(err);
     }
   }
 
   drawGnomes();
   load();
+  // Keep the board current while the tab is visible.
+  setInterval(() => { if (!document.hidden) load(); }, 60000);
 })();

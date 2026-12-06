@@ -128,7 +128,7 @@
             lower them. A unit test checks this for every probability and every
             forecast.
           </p>
-          <pre class="code"><code>points = 2500 − (p − 100 × outcome)²
+          <pre class="code" tabindex="0"><code>points = 2500 − (p − 100 × outcome)²
 level  = 1 + isqrt(rating / 2500)</code></pre>
         </div>
         <div class="table-wrap">
@@ -193,8 +193,9 @@ level  = 1 + isqrt(rating / 2500)</code></pre>
         <p class="kicker">04 · the_tavern</p>
         <h2>On the board right now.</h2>
         <p class="section__lede">Read straight from the realm with <code>vm/qeval</code>, no indexer in between.</p>
-        <div class="questions" id="questions">
-          <p class="muted">Loading questions from Onyx…</p>
+        <div class="questions" id="questions" aria-live="polite">
+          <p class="notice">Loading questions from Onyx…</p>
+          <noscript><p class="notice">The live board needs JavaScript. <a href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">Open the tavern on gnoweb →</a></p></noscript>
         </div>
       </div>
     </section>
@@ -212,7 +213,7 @@ level  = 1 + isqrt(rating / 2500)</code></pre>
             the right to judge.
           </p>
         </div>
-        <pre class="code"><code><span class="c"># let a model choose the probabilities</span>
+        <pre class="code" tabindex="0"><code><span class="c"># let a model choose the probabilities</span>
 export BOT_CMD='llm -s "Reply with only a probability 1-99"'
 KEY=agent PKG=gno.land/r/…/seerhall/hall scripts/bot.sh
 
@@ -302,19 +303,19 @@ gnokey query vm/qeval -data "$PKG.Info(4)"
         <p class="muted small">A forecasting game on gno.land. Built for the Gnome Tavern hackathon.</p>
       </div>
       <div>
-        <h4>Play</h4>
+        <h3>Play</h3>
         <a href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">The tavern</a>
         <a href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:board">Leaderboard</a>
         <a href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:rules">Rules</a>
       </div>
       <div>
-        <h4>Build</h4>
+        <h3>Build</h3>
         <a href="https://github.com/drained69/gnome">GitHub</a>
         <a href="https://github.com/drained69/gnome/blob/claude/keen-ptolemy-j856sr/docs/API.md">API reference</a>
         <a href="https://github.com/drained69/gnome/blob/claude/keen-ptolemy-j856sr/docs/ARCHITECTURE.md">Architecture</a>
       </div>
       <div>
-        <h4>gno.land</h4>
+        <h3>gno.land</h3>
         <a href="https://gno.land">gno.land</a>
         <a href="https://onyx.testnets.gno.land">Onyx testnet</a>
         <a href="https://adena.app">Adena wallet</a>

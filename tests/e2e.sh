@@ -260,4 +260,14 @@ step "gnoweb in a browser"
 browser ""
 [ -z "$HAVE_BROWSER" ] || ok "pages render in gnoweb (screenshots in ${SHOTS#$ROOT/})"
 
+step "Landing site (site/) against this node"
+if [ -n "$HAVE_BROWSER" ]; then
+  RPC=http://127.0.0.1:26657 PKG="$PKG" SCORE="gno.land/p/$KEEPER/seerhall/score" SHOTS="$SHOTS" \
+    node "$ROOT/tests/site-check.js" | sed 's/^/  /'
+  [ "${PIPESTATUS[0]}" = 0 ] || die "site check failed"
+  ok "site shows the chain's questions and draws the realm's gnomes"
+else
+  echo "  (site check skipped: Node.js with Playwright is not installed)"
+fi
+
 printf '\n\033[1;32mAll %d end-to-end checks passed.\033[0m\n' "$pass"
