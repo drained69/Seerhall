@@ -1,0 +1,4 @@
+# Upload only the website when deploying with the Vercel CLI.
+/*
+!site
+!vercel.json
