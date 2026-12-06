@@ -3,6 +3,9 @@
 Thanks for your interest in improving Seerhall. This guide explains how to
 set up the project, make a change and get it merged.
 
+Everyone taking part is expected to follow the
+[code of conduct](CODE_OF_CONDUCT.md).
+
 ## Getting set up
 
 You need git, Go 1.21 or newer, a C compiler, `jq` and `python3`. The
