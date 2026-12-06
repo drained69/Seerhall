@@ -47,4 +47,4 @@ First release, deployed on the gno.land Onyx testnet.
 - **Documentation**: rules, API reference, architecture, deployment guide
   and FAQ.
 
-[1.0.0]: https://github.com/drained69/Seerhall/commits/claude/keen-ptolemy-j856sr
+[1.0.0]: https://github.com/drained69/Seerhall/commits/main
