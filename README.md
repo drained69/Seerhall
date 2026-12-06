@@ -120,6 +120,10 @@ Each question page shows exactly the action that is possible right now:
 | Disputed | A **Vote** form with YES / NO / INVALID radio buttons, then a **Finalize** button |
 | Settled | The final outcome, how it was decided, and a **Score** button if any forecasts remain to be graded |
 
+| Forecasting on an open question | The jury vote form | The rules page |
+|---|---|---|
+| ![Forecast form](docs/screens/question-open.png) | ![Jury vote form](docs/screens/question-vote.png) | ![Rules](docs/screens/rules.png) |
+
 Report and Challenge are shown as `gnokey` commands because gnoweb forms
 cannot attach coins. Every other action is a form you submit with your
 wallet.
@@ -436,7 +440,6 @@ Each new terminal can be set up for playing with `source scripts/env.sh`.
 │   ├── DEPLOY.md                 step-by-step deployment to Onyx
 │   ├── SUBMISSION.md             hackathon description and demo video script
 │   └── screens/                  screenshots from the e2e run
-├── archive/covenant/             an earlier, unrelated experiment, kept for reference
 ├── Makefile
 └── .github/workflows/ci.yml      runs the unit and end-to-end tests on every push
 ```
