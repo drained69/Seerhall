@@ -1,7 +1,9 @@
 ---
 name: Feature request
 about: Suggest an idea for Seerhall
+title: ''
 labels: enhancement
+assignees: ''
 ---
 
 ## The problem

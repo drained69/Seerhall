@@ -1,7 +1,9 @@
 ---
 name: Bug report
 about: Something in Seerhall doesn't work as documented
+title: ''
 labels: bug
+assignees: ''
 ---
 
 ## What happened
