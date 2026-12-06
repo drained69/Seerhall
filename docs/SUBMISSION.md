@@ -11,6 +11,7 @@ Everything to paste into the DoraHacks entry, plus the demo video script.
 | Realm | `gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall` |
 | Package | `gno.land/p/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/score` |
 | Network | Onyx testnet (`onyx-1`) |
+| Live jury round | https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4 |
 
 ## Name
 
@@ -57,6 +58,10 @@ jury.
 deposits, AVL-tree storage, an order-preserving leaderboard index, batched
 scoring so settlement never depends on the number of players, events, a
 query API, and a complete UI rendered by the realm itself in gnoweb.
+
+**Proven live.** A full dispute has been played on Onyx: a wrong report,
+a challenge, a jury vote, settlement with payouts to the ugnot, and
+scoring ([question #4](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4)).
 
 **Tested like production.** 21 unit tests; an end-to-end test that runs a
 local node with Onyx's exact rules, including the real package-approval

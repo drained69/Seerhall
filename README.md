@@ -22,10 +22,23 @@ decides what actually happened.
 |---|---|---|
 | ![The tavern home page](docs/screens/tavern.png) | ![A question with a jury verdict](docs/screens/question-jury.png) | ![A player page](docs/screens/player.png) |
 
+## At a glance
+
+| | |
+|---|---|
+| **What** | A forecasting game: predict, get scored, level up, judge |
+| **Live** | On the Onyx testnet, with a [complete jury round](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4) played on chain: wrong report → challenge → jury vote → settlement → scoring |
+| **Gno** | One pure package and one realm, about 1,600 lines of Gno plus 700 lines of Gno tests |
+| **UI** | Rendered entirely by the realm in gnoweb: forms, markdown and SVG; no frontend server |
+| **Money** | Report and challenge deposits held by the realm and paid out to the ugnot |
+| **Agents** | A bot that plays from any LLM command line, under the same rules as people |
+| **Tests** | 21 unit tests, a 47-check end-to-end game on a node with Onyx's exact rules, a 300-player stress test, CI on every push |
+
 ---
 
 ## Contents
 
+- [At a glance](#at-a-glance)
 - [Why Seerhall](#why-seerhall)
 - [Live deployment](#live-deployment)
 - [How to play](#how-to-play)
@@ -93,11 +106,12 @@ GNOT is free from the faucet):
 | Deploy `hall` | 54.5M | | one-off |
 | `Ask` | 9.2–9.5M | 0.40–0.50 GNOT | grows with the length of the text |
 | `Forecast` (first on a question) | 7.8M | 0.33 GNOT | updating a forecast stores almost nothing new |
-| `Report` / `Challenge` | ~5–7M | small | plus the 1 GNOT deposit, returned if you were right |
+| `Report` / `Challenge` | 5–8M | < 0.01 GNOT | plus the 1 GNOT deposit, returned if you were right |
+| `Finalize` (dispute, 1 forecaster) | 11.3M | 0.86 GNOT | pays out deposits and scores the first 10 forecasts |
 
-On top of this, every transaction pays the fee you set with `-gas-fee`;
-the commands in this README use 1 GNOT, which is far above Onyx's minimum
-and never fails for a low fee.
+On top of this, every transaction pays the fee set with `-gas-fee`. The
+commands in this README use 1 GNOT, well above Onyx's current minimum, so
+they keep working if the gas price rises.
 
 ## How to play
 
@@ -117,7 +131,7 @@ testnet GNOT from the Onyx faucet (linked in the footer of
 onyx.testnets.gno.land).
 
 **3. Forecast.** On an open question, enter the chance (1–99%) that it
-resolves YES and submit the form. You can change your forecast as often as
+resolves YES, submit the form, and sign the transaction with your wallet. You can change your forecast as often as
 you like until the question closes; the last one counts.
 
 **4. Get scored.** When the question settles YES or NO, everyone who
@@ -144,8 +158,9 @@ Each question page shows exactly the action that is possible right now:
 | ![Forecast form](docs/screens/question-open.png) | ![Jury vote form](docs/screens/question-vote.png) | ![Rules](docs/screens/rules.png) |
 
 Report and Challenge are shown as `gnokey` commands because gnoweb forms
-cannot attach coins. Every other action is a form you submit with your
-wallet.
+cannot attach coins. Every other action is a form: gnoweb opens the
+function's call page with the arguments filled in, and you sign with your
+wallet or copy the equivalent `gnokey` command.
 
 <details>
 <summary><b>Playing from the command line</b></summary>
@@ -215,7 +230,7 @@ affect nobody's rating.
 
 Seerhall uses the **Brier score**, a *proper* scoring rule: your expected
 score is highest when you report exactly what you believe. Bluffing,
-hedging or herding can only cost you.
+hedging or copying the crowd can only lower your expected score.
 
 ```
 points = 2500 − (p − 100 × outcome)²      p = your forecast, 1..99
@@ -237,7 +252,7 @@ calibrated forecasts, not people who got lucky once.
 
 | Level | Rating needed | Title | Gnome |
 |---:|---:|---|---|
-| 1 | 0 | Apprentice | |
+| 1 | below 2,500 | Apprentice | |
 | 2 | 2,500 | Hedge Seer | |
 | 3 | 10,000 | Lantern Bearer | lantern · **can judge** |
 | 4 | 22,500 | Star Reader | |
@@ -292,7 +307,7 @@ YES, so Erin wins.
 
 | Who | Paid in | Gets back | Honor |
 |---|---:|---:|---:|
-| Erin (challenger, right) | 1,000,000 ugnot | 1,500,000 + 0 dust | +1 |
+| Erin (challenger, right) | 1,000,000 ugnot | 1,500,000 | +1 |
 | Dave (reporter, wrong) | 1,000,000 ugnot | 0 | −1 |
 | Juror 1 (YES) | | 250,000 | +1 |
 | Juror 2 (YES) | | 250,000 | +1 |
@@ -414,7 +429,7 @@ and other realms can use them with `vm/qeval` or by importing the realm.
 source scripts/env.sh
 
 gnokey query -remote $RPC vm/qeval -data "$PKG.QuestionCount()"
-# data: (3 int)
+# data: (4 int)
 
 gnokey query -remote $RPC vm/qeval -data "$PKG.Info(1)"
 # data: ("1|open|1827619200|1830297600|70|1|1000000|Will Gno.land mainnet process 1M transactions in 2027?" string)
@@ -548,8 +563,8 @@ Results at the limit, 300 forecasters on one question:
 | `Finalize` (settle, pay deposits, score 10) | 28.7M |
 | `Score` (29 calls) | ≤ 53M each |
 
-Measured on Onyx: deploying `score` used 9.0M gas and `hall` 54.5M;
-asking a question uses about 9.3M and a forecast about 7.8M.
+The same flow on the live network is measured in
+[What things cost on Onyx](#live-deployment).
 
 ## Run it yourself
 
