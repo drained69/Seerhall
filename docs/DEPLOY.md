@@ -168,7 +168,7 @@ KEY=seerhall-player PKG=$PKG scripts/bot.sh
 ```
 
 Add `BOT_CMD='<your LLM command>'` to have a model choose probabilities
-(see the README).
+(see [API.md](API.md#agents)).
 
 ## 8. A question that settles in minutes (for a demo)
 
@@ -240,6 +240,23 @@ To hand the hall to a DAO or another key:
 ```bash
 gnokey maketx call -pkgpath $PKG -func TransferAdmin -args <new admin address> "${NET[@]}" seerhall-admin
 ```
+
+## Costs
+
+Measured on the live deployment (testnet GNOT is free from the faucet):
+
+| Action | Gas used | Storage deposit | Notes |
+|---|---:|---:|---|
+| Deploy `score` | 9.0M | | one-off |
+| Deploy `hall` | 54.5M | | one-off |
+| `Ask` | 9.2–9.5M | 0.40–0.50 GNOT | grows with the length of the text |
+| `Forecast` (first on a question) | 7.8M | 0.33 GNOT | updating a forecast stores almost nothing new |
+| `Report` / `Challenge` | 5–8M | < 0.01 GNOT | plus the 1 GNOT deposit, returned if you were right |
+| `Finalize` (dispute, 1 forecaster) | 11.3M | 0.86 GNOT | pays out deposits and scores the first 10 forecasts |
+
+On top of this, every transaction pays the fee set with `-gas-fee`. The
+commands in this guide use 1 GNOT, well above Onyx's current minimum, so
+they keep working if the gas price rises.
 
 ## Troubleshooting
 

@@ -88,4 +88,4 @@ deploy "$OUT/hall" "$R_PATH"
 echo
 echo "Seerhall is live: $R_PATH"
 echo "  page:  /r/$NS/seerhall/hall (on the network's gnoweb, e.g. https://onyx.testnets.gno.land/r/$NS/seerhall/hall)"
-echo "  you are its admin and first host; seed the jury with AddElder (see README)."
+echo "  you are its admin and first host; seed the jury with AddElder (see docs/DEPLOY.md)."
