@@ -248,14 +248,14 @@ reads the realm straight from the Onyx RPC and lets players forecast with
 the Adena wallet. To host it on [Vercel](https://vercel.com):
 
 1. **Add New → Project**, and import this repository from GitHub.
-2. Set **Root Directory** to `site`. Leave **Framework Preset** as *Other*
-   and leave the build and output settings empty.
-3. **Deploy.** Vercel gives you a `*.vercel.app` address; every push to the
-   production branch redeploys it.
-4. Optional: **Settings → Domains** to add your own domain.
+2. **Deploy.** Leave every setting as it is: `vercel.json` at the
+   repository root tells Vercel there is nothing to build and to serve
+   `site/`, with security and cache headers. Vercel gives you a
+   `*.vercel.app` address, and every push to `main` redeploys it.
+3. Optional: **Settings → Domains** to add your own domain.
 
-From the command line instead: `npx vercel --cwd site` (and `--prod` for
-production).
+From the command line instead: `npx vercel` from the repository root (and
+`--prod` for production).
 
 The site uses the live deployment by default. For your own hall, change
 `PKG` at the top of `site/app.js` (and the realm links in

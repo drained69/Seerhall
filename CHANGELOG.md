@@ -13,7 +13,7 @@ project uses [Semantic Versioning](https://semver.org/).
   and lets players connect the Adena wallet and forecast from the page.
   It shows the connected player's level, rating and current forecasts,
   and falls back to a link when the RPC is unreachable. Ready for Vercel
-  (`site/vercel.json`).
+  (`vercel.json`).
 - `tests/site-check.js`, run by `make e2e`: checks every number, question
   and gnome on the site against a real node, and signs a forecast through
   the page.
