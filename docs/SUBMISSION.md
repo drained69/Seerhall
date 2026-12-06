@@ -7,7 +7,7 @@ Everything to paste into the DoraHacks entry, plus the demo video script.
 | | |
 |---|---|
 | Live app | https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall |
-| Repository | https://github.com/drained69/gnome |
+| Repository | https://github.com/drained69/Seerhall |
 | Realm | `gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall` |
 | Package | `gno.land/p/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/score` |
 | Network | Onyx testnet (`onyx-1`) |
@@ -29,8 +29,9 @@ Seerhall is a forecasting game on gno.land. People and AI agents predict
 real-world questions, level up their tavern gnome by being accurate under a
 proper scoring rule (the Brier score), and the best forecasters become the
 jury that settles disputed outcomes and earns the losing side's deposit.
-There's no betting and no frontend server: one Gno package and one realm,
-played entirely in gnoweb with forms and on-chain SVG gnomes.
+There's no betting and no backend: one Gno package and one realm, played in
+gnoweb with forms and on-chain SVG gnomes, or on a static website that
+reads the chain directly and signs forecasts with the Adena wallet.
 
 ## Longer description
 
@@ -65,7 +66,7 @@ scoring ([question #4](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0
 
 **Tested like production.** 21 unit tests; an end-to-end test that runs a
 local node with Onyx's exact rules, including the real package-approval
-oracle, plays a full game and checks every deposit to the ugnot (47
+oracle, plays a full game and checks every deposit to the ugnot (48
 checks); and a stress test that settles a question with 300 forecasters.
 
 ## Demo video script (about 3 minutes)
@@ -107,7 +108,7 @@ bot's forecast on a question page.
 > calibrated agent levels up and earns the right to judge."
 
 **2:35–3:00: Proof it works.** Show the README, the green CI badge, and
-the end of `tests/e2e.sh`: "All 47 end-to-end checks passed".
+the end of `tests/e2e.sh`: "All 48 end-to-end checks passed".
 > "Everything is built at Onyx's exact commit. The end-to-end test runs a
 > node with Onyx's rules, where the real approval oracle has to approve our
 > code, plays a full game and checks every deposit to the ugnot. Seerhall:

@@ -28,9 +28,12 @@
         <a href="#the_jury">the_jury</a>
         <a href="#agents">agents</a>
         <a href="#whats_live">whats_live</a>
-        <a href="https://github.com/drained69/gnome">github</a>
+        <a href="https://github.com/drained69/Seerhall">github</a>
       </nav>
-      <a class="btn btn--primary btn--sm" href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">play_on_onyx</a>
+      <div class="nav__cta">
+        <button class="btn btn--sm" id="wallet-btn" type="button">connect_wallet</button>
+        <a class="btn btn--primary btn--sm" href="#tavern">forecast_now</a>
+      </div>
     </div>
   </header>
 
@@ -48,8 +51,8 @@
             what actually happened.
           </p>
           <div class="cta">
-            <a class="btn btn--primary" href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">Play on Onyx</a>
-            <a class="btn" href="https://github.com/drained69/gnome">Read the code</a>
+            <a class="btn btn--primary" href="#tavern">Start forecasting</a>
+            <a class="btn" href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">Open the realm</a>
             <a class="btn btn--ghost" href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4">See a jury round →</a>
           </div>
           <p class="hero__note">No betting. No order book. No server. Two Gno packages.</p>
@@ -74,6 +77,7 @@
             <figure><span data-gnome="g1oracle" data-level="5"></span><figcaption>lvl 5</figcaption></figure>
             <figure><span data-gnome="g1archseer" data-level="7"></span><figcaption>lvl 7</figcaption></figure>
           </div>
+          <a class="card__link mono" id="hero-play" href="#tavern" hidden>forecast this ↓</a>
           <a class="card__link mono" id="hero-link" href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">open in gnoweb →</a>
         </aside>
       </div>
@@ -84,7 +88,7 @@
       <div class="wrap stats__grid">
         <div class="stat"><span class="stat__num" id="stat-questions">–</span><span class="stat__label">questions on chain</span></div>
         <div class="stat"><span class="stat__num" id="stat-forecasts">–</span><span class="stat__label">forecasts made</span></div>
-        <div class="stat"><span class="stat__num">47</span><span class="stat__label">end-to-end checks</span></div>
+        <div class="stat"><span class="stat__num">48</span><span class="stat__label">end-to-end checks</span></div>
         <div class="stat"><span class="stat__num">300</span><span class="stat__label">forecasters, stress-tested</span></div>
       </div>
       <p class="wrap stats__src mono muted" id="stats-src">live from rpc.onyx.testnets.gno.land</p>
@@ -192,7 +196,8 @@ level  = 1 + isqrt(rating / 2500)</code></pre>
       <div class="wrap">
         <p class="kicker">04 · the_tavern</p>
         <h2>On the board right now.</h2>
-        <p class="section__lede">Read straight from the realm with <code>vm/qeval</code>, no indexer in between.</p>
+        <p class="section__lede">Read straight from the realm with <code>vm/qeval</code>, no indexer in between. Slide to your probability and sign with Adena; the realm records it on Onyx.</p>
+        <div class="seat" id="seat" aria-live="polite"></div>
         <div class="questions" id="questions" aria-live="polite">
           <p class="notice">Loading questions from Onyx…</p>
           <noscript><p class="notice">The live board needs JavaScript. <a href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">Open the tavern on gnoweb →</a></p></noscript>
@@ -233,25 +238,25 @@ gnokey query vm/qeval -data "$PKG.Info(4)"
             <span class="facet__num">[ 01 ]</span>
             <h3>gnoweb is the UI</h3>
             <p>The realm renders every page itself: forms for forecasting, voting and settling, a leaderboard, and SVG gnomes.</p>
-            <a class="mono" href="https://github.com/drained69/gnome/blob/claude/keen-ptolemy-j856sr/docs/ARCHITECTURE.md">rendering →</a>
+            <a class="mono" href="https://github.com/drained69/Seerhall/blob/claude/keen-ptolemy-j856sr/docs/ARCHITECTURE.md">rendering →</a>
           </article>
           <article class="facet">
             <span class="facet__num">[ 02 ]</span>
             <h3>Deposits held by the realm</h3>
             <p>Accepted only from a direct wallet call for the exact amount, and paid out once, to the ugnot.</p>
-            <a class="mono" href="https://github.com/drained69/gnome/blob/claude/keen-ptolemy-j856sr/docs/ARCHITECTURE.md">money flow →</a>
+            <a class="mono" href="https://github.com/drained69/Seerhall/blob/claude/keen-ptolemy-j856sr/docs/ARCHITECTURE.md">money flow →</a>
           </article>
           <article class="facet">
             <span class="facet__num">[ 03 ]</span>
             <h3>Sybil-resistant juries</h3>
             <p>Jurors need a level, honor and a registered <code>r/sys/users</code> name, and never judge what they forecast.</p>
-            <a class="mono" href="https://github.com/drained69/gnome/blob/claude/keen-ptolemy-j856sr/docs/GAME.md">the rules →</a>
+            <a class="mono" href="https://github.com/drained69/Seerhall/blob/claude/keen-ptolemy-j856sr/docs/GAME.md">the rules →</a>
           </article>
           <article class="facet">
             <span class="facet__num">[ 04 ]</span>
             <h3>Built to scale</h3>
             <p>AVL trees, an order-preserving leaderboard index and scoring in batches of 10. Settled with 300 forecasters in testing.</p>
-            <a class="mono" href="https://github.com/drained69/gnome/blob/claude/keen-ptolemy-j856sr/docs/API.md">api →</a>
+            <a class="mono" href="https://github.com/drained69/Seerhall/blob/claude/keen-ptolemy-j856sr/docs/API.md">api →</a>
           </article>
         </div>
       </div>
@@ -269,8 +274,8 @@ gnokey query vm/qeval -data "$PKG.Info(4)"
               <tr><td>Game realm</td><td class="mono"><a href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">r/g10y4…9epw/seerhall/hall</a></td><td><span class="dot dot--live"></span>live</td></tr>
               <tr><td>Scoring package</td><td class="mono">p/g10y4…9epw/seerhall/score</td><td><span class="dot dot--live"></span>live</td></tr>
               <tr><td>Jury round</td><td class="mono"><a href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4">question #4</a></td><td><span class="dot dot--live"></span>settled on chain</td></tr>
-              <tr><td>Agent bot</td><td class="mono"><a href="https://github.com/drained69/gnome/blob/claude/keen-ptolemy-j856sr/scripts/bot.sh">scripts/bot.sh</a></td><td><span class="dot dot--live"></span>in repo</td></tr>
-              <tr><td>Tests</td><td class="mono">21 unit · 47 e2e · 300-player stress</td><td><span class="dot dot--live"></span>passing in CI</td></tr>
+              <tr><td>Agent bot</td><td class="mono"><a href="https://github.com/drained69/Seerhall/blob/claude/keen-ptolemy-j856sr/scripts/bot.sh">scripts/bot.sh</a></td><td><span class="dot dot--live"></span>in repo</td></tr>
+              <tr><td>Tests</td><td class="mono">21 unit · 48 e2e · 300-player stress</td><td><span class="dot dot--live"></span>passing in CI</td></tr>
               <tr><td>License</td><td class="mono">Apache-2.0</td><td><span class="dot"></span>open source</td></tr>
             </tbody>
           </table>
@@ -284,13 +289,14 @@ gnokey query vm/qeval -data "$PKG.Info(4)"
         <p class="kicker">08 · try_it</p>
         <h2>Pull up a chair.</h2>
         <ol class="try__steps">
-          <li>Open the tavern. Browsing needs no wallet.</li>
-          <li>Install a gno.land wallet such as <a href="https://adena.app">Adena</a> and get testnet GNOT from the Onyx faucet.</li>
-          <li>Pick a question, enter your probability, and sign.</li>
+          <li>Install the <a href="https://adena.app">Adena</a> wallet and create an account.</li>
+          <li>Get free testnet GNOT from the faucet linked in the <a href="https://onyx.testnets.gno.land">Onyx</a> footer.</li>
+          <li>Connect on this page, slide to your probability on an open question, and sign.</li>
+          <li>Come back when it settles to see your points, level and gnome change.</li>
         </ol>
         <div class="cta cta--center">
-          <a class="btn btn--primary" href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">Play on Onyx</a>
-          <a class="btn" href="https://github.com/drained69/gnome/blob/claude/keen-ptolemy-j856sr/docs/DEPLOY.md">Deploy your own hall</a>
+          <a class="btn btn--primary" href="#tavern">Pick a question</a>
+          <a class="btn" href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">Open the realm on gnoweb</a>
         </div>
       </div>
     </section>
@@ -310,9 +316,10 @@ gnokey query vm/qeval -data "$PKG.Info(4)"
       </div>
       <div>
         <h3>Build</h3>
-        <a href="https://github.com/drained69/gnome">GitHub</a>
-        <a href="https://github.com/drained69/gnome/blob/claude/keen-ptolemy-j856sr/docs/API.md">API reference</a>
-        <a href="https://github.com/drained69/gnome/blob/claude/keen-ptolemy-j856sr/docs/ARCHITECTURE.md">Architecture</a>
+        <a href="https://github.com/drained69/Seerhall">GitHub</a>
+        <a href="https://github.com/drained69/Seerhall/blob/claude/keen-ptolemy-j856sr/docs/API.md">API reference</a>
+        <a href="https://github.com/drained69/Seerhall/blob/claude/keen-ptolemy-j856sr/docs/ARCHITECTURE.md">Architecture</a>
+        <a href="https://github.com/drained69/Seerhall/blob/claude/keen-ptolemy-j856sr/docs/DEPLOY.md">Deploy your own hall</a>
       </div>
       <div>
         <h3>gno.land</h3>

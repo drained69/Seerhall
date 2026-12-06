@@ -17,7 +17,7 @@ You need git, Go 1.21 or newer and a C compiler (on macOS:
 ## 1. Get the code and build the tools
 
 ```bash
-git clone https://github.com/drained69/gnome.git seerhall
+git clone https://github.com/drained69/Seerhall.git seerhall
 ```
 
 ```bash
@@ -240,6 +240,28 @@ To hand the hall to a DAO or another key:
 ```bash
 gnokey maketx call -pkgpath $PKG -func TransferAdmin -args <new admin address> "${NET[@]}" seerhall-admin
 ```
+
+## 10. Host the website
+
+`site/` is a static website (HTML, CSS and one script, no build step). It
+reads the realm straight from the Onyx RPC and lets players forecast with
+the Adena wallet. To host it on [Vercel](https://vercel.com):
+
+1. **Add New → Project**, and import this repository from GitHub.
+2. Set **Root Directory** to `site`. Leave **Framework Preset** as *Other*
+   and leave the build and output settings empty.
+3. **Deploy.** Vercel gives you a `*.vercel.app` address; every push to the
+   production branch redeploys it.
+4. Optional: **Settings → Domains** to add your own domain.
+
+From the command line instead: `npx vercel --cwd site` (and `--prod` for
+production).
+
+The site uses the live deployment by default. For your own hall, change
+`PKG` at the top of `site/app.js` (and the realm links in
+`site/index.html`). To try it locally against a node, serve the folder and
+open `http://localhost:<port>/?rpc=http://127.0.0.1:26657&pkg=<realm>&chain=dev`;
+these overrides only work on localhost.
 
 ## Costs
 

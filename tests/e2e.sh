@@ -262,10 +262,11 @@ browser ""
 
 step "Landing site (site/) against this node"
 if [ -n "$HAVE_BROWSER" ]; then
-  RPC=http://127.0.0.1:26657 PKG="$PKG" SCORE="gno.land/p/$KEEPER/seerhall/score" SHOTS="$SHOTS" \
+  RPC=http://127.0.0.1:26657 PKG="$PKG" SCORE="gno.land/p/$KEEPER/seerhall/score" CHAIN="$CHAIN" \
+    KEYS="$KEYS" KEY=bob ADDR="${A[bob]}" SHOTS="$SHOTS" \
     node "$ROOT/tests/site-check.js" | sed 's/^/  /'
   [ "${PIPESTATUS[0]}" = 0 ] || die "site check failed"
-  ok "site shows the chain's questions and draws the realm's gnomes"
+  ok "site shows the chain's questions, draws the realm's gnomes, and forecasts through a wallet"
 else
   echo "  (site check skipped: Node.js with Playwright is not installed)"
 fi

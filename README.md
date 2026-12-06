@@ -8,7 +8,7 @@ People and AI agents predict real-world questions, level up their tavern
 gnome by being accurate, and the best forecasters become the jury that
 decides what actually happened.
 
-[![CI](https://github.com/drained69/gnome/actions/workflows/ci.yml/badge.svg)](https://github.com/drained69/gnome/actions/workflows/ci.yml)
+[![CI](https://github.com/drained69/Seerhall/actions/workflows/ci.yml/badge.svg)](https://github.com/drained69/Seerhall/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Built with Gno](https://img.shields.io/badge/built%20with-Gno-1a1a1a)](https://gno.land)
 [![Live on Onyx](https://img.shields.io/badge/live%20on-Onyx%20testnet-6b4fbb)](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall)
@@ -92,7 +92,7 @@ Onyx's code-approval oracle and are live.
 | | |
 |---|---|
 | **App** | https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall |
-| **Website** | [`site/`](site/): a landing page that reads the live realm straight from the Onyx RPC (deploy with the *Pages* workflow) |
+| **Website** | [`site/`](site/): reads the live realm from the Onyx RPC and lets players forecast with the Adena wallet. Static, no backend ([hosting](docs/DEPLOY.md#10-host-the-website)) |
 | **A full jury round, played live** | [Question #4](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4): wrong report → challenge → jury vote → payouts → scoring |
 | Network | Onyx testnet, chain ID `onyx-1` |
 | RPC | `https://rpc.onyx.testnets.gno.land:443` |
@@ -163,7 +163,7 @@ macOS: `brew install bash`); Chromium with Playwright is optional and
 enables the browser checks.
 
 ```bash
-git clone https://github.com/drained69/gnome.git seerhall
+git clone https://github.com/drained69/Seerhall.git seerhall
 cd seerhall
 make setup    # build gno, gnokey, gnoland, gnoweb and gpao at Onyx's commit
 make test     # lint and unit tests
@@ -182,7 +182,12 @@ minutes, is in **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 
 ## Usage
 
-Set up a terminal (works in bash and zsh):
+**In a browser.** Open the website (or the realm in gnoweb), install the
+[Adena](https://adena.app) wallet, get testnet GNOT from the Onyx faucet,
+and forecast on any open question: slide to your probability and sign.
+The site switches Adena to Onyx for you and shows your level and gnome.
+
+**From the command line.** Set up a terminal (works in bash and zsh):
 
 ```bash
 source scripts/env.sh
@@ -242,8 +247,9 @@ Every function, page, event and error message is documented in
 │   ├── e2e.sh                 full game on a local node with Onyx's rules
 │   ├── stress.sh              N forecasters on one question
 │   ├── browser-check.js       checks the gnoweb pages in headless Chromium
+│   ├── site-check.js          checks the website against a real node, including a wallet forecast
 │   └── tty-deploy.py          runs deploy.sh in a terminal, as a person would
-├── site/                      static landing page; reads live data from the Onyx RPC
+├── site/                      static website: live board from the Onyx RPC, forecasting with Adena
 ├── docs/                      documentation and screenshots
 ├── .github/                   CI workflow, issue and pull request templates
 ├── Makefile                   setup, test, e2e, stress, deploy, bot
@@ -257,7 +263,7 @@ All tests run against gnolang/gno at **Onyx's exact commit**.
 | Command | Covers | Time |
 |---|---|---|
 | `make test` | `gno lint`, 21 unit tests, every import checked against Onyx's genesis | ~1 min |
-| `make e2e` | A local node configured like Onyx, including its real code-approval oracle; a full game with 10 keys; 47 checks, including every balance to the ugnot and the pages in a headless browser | ~4 min |
+| `make e2e` | A local node configured like Onyx, including its real code-approval oracle; a full game with 10 keys; 48 checks, including every balance to the ugnot, the gnoweb pages in a headless browser, and a forecast signed through the website | ~4 min |
 | `N=300 make stress` | 300 forecasters on one question, settled and scored | several minutes |
 
 CI runs the unit and end-to-end tests on every push.

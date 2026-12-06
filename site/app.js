@@ -1,18 +1,27 @@
-// Seerhall landing page: reads the live realm on Onyx and draws the gnomes.
+// Seerhall website: reads the live realm on Onyx, draws the gnomes, and lets
+// players forecast from the page with the Adena wallet.
 //
-// Everything shown here comes from read-only `vm/qeval` queries against the
-// public Onyx RPC; there is no backend. If the RPC can't be reached, the page
+// Everything shown comes from read-only `vm/qeval` queries against the public
+// Onyx RPC; there is no backend. Forecasts are ordinary `Forecast(id, prob)`
+// calls signed in the player's wallet. If the RPC can't be reached, the page
 // says so and links to the realm instead of showing made-up numbers.
 //
-// For local testing, ?rpc=<url>&pkg=<realm path> points it at another node.
+// For local testing only (the page is served from localhost), the query
+// string can point it at another node: ?rpc=<url>&pkg=<realm path>&chain=<id>.
 (() => {
   "use strict";
 
-  const params = new URLSearchParams(location.search);
+  const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
+  const params = LOCAL ? new URLSearchParams(location.search) : new URLSearchParams();
   const RPC = params.get("rpc") || "https://rpc.onyx.testnets.gno.land:443";
   const PKG = params.get("pkg") || "gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall";
+  const CHAIN = params.get("chain") || "onyx-1";
   const WEB = "https://onyx.testnets.gno.land/" + PKG.replace(/^gno\.land\//, "");
+  const ONYX = "https://onyx.testnets.gno.land";
   const MAX_QUESTIONS = 24; // newest questions read for the board and stats
+  // A forecast uses about 8M gas; the minimum price is 1 ugnot per 1000 gas.
+  const GAS_WANTED = 30000000;
+  const GAS_FEE = 300000; // ugnot (0.3 GNOT)
 
   // ---------- gnomes (a port of score/gnome.gno) ----------
 
@@ -147,7 +156,7 @@
     };
   }
 
-  // ---------- rendering ----------
+  // ---------- rendering helpers ----------
 
   const $ = (id) => document.getElementById(id);
   const fmt = new Intl.NumberFormat("en");
@@ -189,6 +198,28 @@
     return e;
   }
 
+  function link(href, cls, text) {
+    const a = el("a", cls, text);
+    a.href = href;
+    return a;
+  }
+
+  const short = (addr) => `${addr.slice(0, 7)}…${addr.slice(-4)}`;
+
+  // ---------- state ----------
+
+  const state = {
+    questions: [],
+    loaded: false,
+    address: null, // connected wallet address
+    mine: new Map(), // question id → the player's current forecast (0 = none)
+    drafts: new Map(), // question id → slider value the player picked
+    busy: new Set(), // question ids with a transaction in flight
+    notes: new Map(), // question id → { kind, text } shown under the card
+  };
+
+  // ---------- hero, stats, board ----------
+
   function renderHero(q) {
     const status = $("hero-status");
     status.textContent = q.status;
@@ -199,14 +230,67 @@
     $("hero-fill").style.width = `${q.forecasts ? q.crowd : 0}%`;
     $("hero-seers").textContent = `${seers(q.forecasts)} · ${timing(q)}`;
     $("hero-link").href = `${WEB}:q/${q.id}`;
+    const play = $("hero-play");
+    if (play) {
+      play.hidden = q.status !== "open";
+      play.href = `#q-${q.id}`;
+    }
+  }
+
+  // forecastForm builds the slider and button that send Forecast(id, prob).
+  function forecastForm(q) {
+    const form = el("form", "play");
+    form.noValidate = true;
+    const mine = state.mine.get(q.id) || 0;
+    const value = state.drafts.get(q.id) ?? (mine || (q.forecasts ? q.crowd : 50));
+
+    const label = el("label", "play__label");
+    const inputId = `prob-${q.id}`;
+    label.htmlFor = inputId;
+    label.textContent = mine ? `Your forecast: ${mine}% · change it` : "Your forecast";
+
+    const row = el("div", "play__row");
+    const range = el("input", "play__range");
+    Object.assign(range, { type: "range", min: 1, max: 99, step: 1, value, id: inputId, name: "prob" });
+    range.setAttribute("aria-describedby", `msg-${q.id}`);
+    const out = el("output", "play__value mono", `${value}%`);
+    out.htmlFor = inputId;
+    range.addEventListener("input", () => {
+      out.textContent = `${range.value}%`;
+      state.drafts.set(q.id, +range.value);
+    });
+
+    const btn = el("button", "btn btn--primary btn--sm play__btn");
+    btn.type = "submit";
+    btn.textContent = state.busy.has(q.id) ? "Signing…" : state.address ? "Forecast" : "Connect & forecast";
+    btn.disabled = state.busy.has(q.id);
+    row.append(range, out, btn);
+
+    const note = state.notes.get(q.id);
+    const msg = el("p", `play__msg${note ? ` play__msg--${note.kind}` : ""}`);
+    msg.id = `msg-${q.id}`;
+    msg.setAttribute("role", "status");
+    if (note) {
+      msg.textContent = note.text;
+      if (note.href) msg.append(" ", link(note.href, "", note.linkText));
+    }
+
+    form.append(label, row, msg);
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      submitForecast(q.id, +range.value);
+    });
+    return form;
   }
 
   function questionCard(q) {
-    const a = el("a", "q");
-    a.href = `${WEB}:q/${q.id}`;
+    const card = el("article", "q");
+    card.id = `q-${q.id}`;
 
     const head = el("div", "q__head");
     head.append(el("span", `tag ${statusClass(q.status)}`, q.status), el("span", "mono muted", `#${q.id}`));
+
+    const title = link(`${WEB}:q/${q.id}`, "q__title", q.title);
 
     const bar = el("div", "crowd__bar");
     const fill = el("div", "crowd__fill");
@@ -218,20 +302,34 @@
     crowd.append(el("strong", "", q.forecasts ? `${q.crowd}%` : "–"), document.createTextNode(" YES"));
     foot.append(crowd, el("span", "", `${seers(q.forecasts)} · ${timing(q)}`));
 
-    a.append(head, el("span", "q__title", q.title), bar, foot);
-    return a;
+    card.append(head, title, bar, foot);
+    if (q.status === "open") {
+      card.append(forecastForm(q));
+    } else {
+      const next = {
+        "awaiting report": "Report the outcome",
+        reported: "Challenge or follow",
+        disputed: "Jury vote in progress",
+        closed: "Closed for forecasts",
+      }[q.status] || "See the result";
+      card.append(link(`${WEB}:q/${q.id}`, "q__more mono", `${next} on gnoweb →`));
+    }
+    return card;
   }
 
-  function renderBoard(questions) {
+  function renderBoard() {
     const box = $("questions");
+    // Don't redraw under the player's hand: a dragged slider or pending
+    // signature would be reset.
+    if (box.contains(document.activeElement) && document.activeElement.type === "range") return;
     box.replaceChildren();
-    if (!questions.length) {
+    if (!state.questions.length) {
       box.append(el("p", "notice", "No questions yet. The first host to ask one opens the tavern."));
       return;
     }
     // Open questions first, then the most recent.
     const order = { open: 0, closed: 1, "awaiting report": 1, reported: 2, disputed: 2, final: 3, annulled: 4 };
-    const sorted = [...questions].sort((a, b) => (order[a.status] ?? 5) - (order[b.status] ?? 5) || b.id - a.id);
+    const sorted = [...state.questions].sort((a, b) => (order[a.status] ?? 5) - (order[b.status] ?? 5) || b.id - a.id);
     for (const q of sorted.slice(0, 6)) box.append(questionCard(q));
   }
 
@@ -249,15 +347,10 @@
     const box = $("questions");
     box.replaceChildren();
     const p = el("p", "notice");
-    p.append(document.createTextNode("The live board couldn't be loaded. "));
-    const a = el("a", "", "Open the tavern on gnoweb →");
-    a.href = WEB;
-    p.append(a);
+    p.append("The live board couldn't be loaded. ", link(WEB, "", "Open the tavern on gnoweb →"));
     box.append(p);
     console.warn("seerhall: live data unavailable:", err);
   }
-
-  let loaded = false;
 
   async function load() {
     try {
@@ -265,35 +358,228 @@
       const ids = [];
       for (let id = count; id >= 1 && ids.length < MAX_QUESTIONS; id--) ids.push(id);
       const infos = await Promise.all(ids.map((id) => qevalString(`Info(${id})`).then(parseInfo, () => null)));
-      const questions = infos.filter(Boolean);
+      state.questions = infos.filter(Boolean);
 
       $("stat-questions").textContent = fmt.format(count);
-      const total = questions.reduce((s, q) => s + q.forecasts, 0);
+      const total = state.questions.reduce((s, q) => s + q.forecasts, 0);
       $("stat-forecasts").textContent = fmt.format(total);
       $("stats-src").textContent =
-        count > questions.length
-          ? `live from ${new URL(RPC).hostname} · forecasts across the newest ${questions.length} questions`
+        count > state.questions.length
+          ? `live from ${new URL(RPC).hostname} · forecasts across the newest ${state.questions.length} questions`
           : `live from ${new URL(RPC).hostname}`;
 
       // Feature the open question with the most forecasts, else the newest.
-      const open = questions.filter((q) => q.status === "open");
-      const hero = open.sort((a, b) => b.forecasts - a.forecasts || b.id - a.id)[0] || questions[0];
+      const open = state.questions.filter((q) => q.status === "open");
+      const hero = [...open].sort((a, b) => b.forecasts - a.forecasts || b.id - a.id)[0] || state.questions[0];
       if (hero) {
         renderHero(hero);
       } else {
         $("hero-status").textContent = "empty";
         $("hero-title").textContent = "No questions yet.";
       }
-      renderBoard(questions);
-      loaded = true;
+      if (state.address) await loadMine();
+      renderBoard();
+      state.loaded = true;
     } catch (err) {
       // A failed refresh keeps the last good data on screen.
-      if (!loaded) renderOffline(err);
+      if (!state.loaded) renderOffline(err);
     }
   }
 
+  // ---------- the player's seat ----------
+
+  // loadMine reads the connected player's forecasts on the open questions.
+  async function loadMine() {
+    const open = state.questions.filter((q) => q.status === "open");
+    await Promise.all(open.map(async (q) => {
+      try {
+        state.mine.set(q.id, await qevalInt(`ForecastOf(${q.id}, ${JSON.stringify(state.address)})`));
+      } catch { /* keep what we had */ }
+    }));
+  }
+
+  async function renderSeat() {
+    const seat = $("seat");
+    if (!seat) return;
+    seat.replaceChildren();
+    if (!state.address) {
+      seat.className = "seat";
+      const text = el("div", "seat__text");
+      text.append(el("strong", "", "Forecast right here."),
+        el("span", "muted", " Connect the Adena wallet to sign forecasts on Onyx. Browsing needs nothing."));
+      const btn = el("button", "btn btn--primary btn--sm", "Connect wallet");
+      btn.type = "button";
+      btn.addEventListener("click", () => connect().catch(() => {}));
+      seat.append(text, btn);
+      return;
+    }
+    seat.className = "seat seat--in";
+    const gnome = el("span", "seat__gnome");
+    gnome.setAttribute("aria-hidden", "true");
+    const text = el("div", "seat__text");
+    text.append(el("strong", "mono", short(state.address)), el("span", "muted", " reading your record…"));
+    seat.append(gnome, text, link(`${WEB}:p/${state.address}`, "btn btn--sm", "Your page →"));
+    gnome.innerHTML = gnomeSVG(state.address, 1);
+    try {
+      const [rating, level, title, honor, forecasts, scored] = (await qevalString(`PlayerInfo(${JSON.stringify(state.address)})`)).split("|");
+      gnome.innerHTML = gnomeSVG(state.address, +level);
+      text.replaceChildren(
+        el("strong", "", `Level ${level} · ${title}`),
+        el("span", "muted mono", ` ${short(state.address)} · rating ${+rating > 0 ? "+" : ""}${fmt.format(+rating)} · ${forecasts} forecast${forecasts === "1" ? "" : "s"}, ${scored} scored · honor ${honor}`)
+      );
+    } catch {
+      text.lastChild.textContent = " couldn't read your record right now.";
+    }
+  }
+
+  // ---------- wallet (Adena) ----------
+
+  const wallet = () => window.adena;
+
+  function setWalletButton() {
+    const btn = $("wallet-btn");
+    if (!btn) return;
+    btn.textContent = state.address ? short(state.address) : "connect_wallet";
+    btn.title = state.address ? `Connected: ${state.address}` : "Connect the Adena wallet";
+  }
+
+  function showNoWallet() {
+    const seat = $("seat");
+    if (!seat) return;
+    seat.className = "seat seat--warn";
+    seat.replaceChildren();
+    const text = el("div", "seat__text");
+    text.append(el("strong", "", "No gno.land wallet found."),
+      el("span", "muted", " Install Adena, create an account, then reload this page."));
+    seat.append(text, link("https://adena.app", "btn btn--primary btn--sm", "Get Adena →"));
+    seat.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  const ok = (res) => res && (res.status === "success" || res.code === 0);
+
+  // ensureNetwork makes the wallet use this page's chain, adding Onyx to the
+  // wallet first if it doesn't know it.
+  async function ensureNetwork(adena) {
+    let res = await adena.SwitchNetwork(CHAIN);
+    if (ok(res) || res.type === "REDUNDANT_CHANGE_REQUEST") return;
+    if (res.type === "UNADDED_NETWORK") {
+      res = await adena.AddNetwork({ chainId: CHAIN, chainName: "Onyx testnet", rpcUrl: RPC });
+      if (!ok(res) && res.type !== "NETWORK_ALREADY_EXISTS") throw new Error(res.message || "couldn't add the Onyx network");
+      res = await adena.SwitchNetwork(CHAIN);
+      if (ok(res) || res.type === "REDUNDANT_CHANGE_REQUEST") return;
+    }
+    throw new Error(res.message || `switch the wallet to ${CHAIN}`);
+  }
+
+  async function connect() {
+    const adena = wallet();
+    if (!adena) {
+      showNoWallet();
+      throw new Error("no wallet");
+    }
+    const est = await adena.AddEstablish("Seerhall");
+    if (!ok(est) && est.type !== "ALREADY_CONNECTED") throw new Error(est.message || "connection refused");
+    await ensureNetwork(adena);
+    const acc = await adena.GetAccount();
+    if (!ok(acc) || !acc.data || !acc.data.address) throw new Error(acc.message || "no account");
+    await setAddress(acc.data.address);
+    return acc.data;
+  }
+
+  async function setAddress(addr) {
+    state.address = addr;
+    state.mine.clear();
+    state.notes.clear();
+    setWalletButton();
+    renderSeat();
+    if (state.loaded) {
+      await loadMine();
+      renderBoard();
+    }
+  }
+
+  // explain turns a wallet or chain failure into one plain sentence.
+  function explain(res) {
+    const tx = res && res.data && (res.data.deliver_tx || res.data.check_tx);
+    const log = [res && res.message, tx && tx.ResponseBase && tx.ResponseBase.Log].filter(Boolean).join(" ");
+    if (res && (res.type === "TRANSACTION_REJECTED" || res.type === "SIGN_REJECTED")) return "You cancelled the signature. Nothing was sent.";
+    if (res && res.type === "WALLET_LOCKED") return "Unlock Adena and try again.";
+    const known = [
+      "forecasting is closed", "hosts cannot forecast", "probability must be between 1 and 99",
+      "insufficient funds", "insufficient fee", "account not found",
+    ].find((m) => log.toLowerCase().includes(m));
+    if (known === "account not found" || known === "insufficient funds") {
+      return "This account needs testnet GNOT first. Use the faucet linked in the Onyx footer.";
+    }
+    if (known) return known[0].toUpperCase() + known.slice(1) + ".";
+    const line = log.split("\n").map((s) => s.trim()).find(Boolean);
+    return line ? line.slice(0, 160) : "The transaction failed.";
+  }
+
+  async function submitForecast(id, prob) {
+    state.drafts.set(id, prob);
+    const note = (kind, text, extra) => {
+      state.notes.set(id, { kind, text, ...extra });
+      renderBoard();
+    };
+    try {
+      if (!state.address) await connect();
+    } catch (err) {
+      if (wallet()) note("err", `Couldn't connect: ${err.message}.`);
+      return;
+    }
+    const adena = wallet();
+    state.busy.add(id);
+    note("info", "Confirm the forecast in Adena…");
+    try {
+      await ensureNetwork(adena);
+      const res = await adena.DoContract({
+        messages: [{
+          type: "/vm.m_call",
+          value: { caller: state.address, send: "", pkg_path: PKG, func: "Forecast", args: [String(id), String(prob)] },
+        }],
+        gasFee: GAS_FEE,
+        gasWanted: GAS_WANTED,
+        memo: "seerhall",
+        networkInfo: { chainId: CHAIN, rpcUrl: RPC },
+      });
+      state.busy.delete(id);
+      if (!ok(res)) return note("err", explain(res));
+      state.mine.set(id, prob);
+      state.drafts.delete(id);
+      const hash = res.data && res.data.hash;
+      note("ok", `Forecast saved: ${prob}% on #${id}.`, hash ? { href: `${ONYX}/tx/${encodeURIComponent(hash)}`, linkText: "Transaction →" } : {});
+      load();
+      renderSeat();
+    } catch (err) {
+      state.busy.delete(id);
+      note("err", explain({ message: err && err.message }));
+    }
+  }
+
+  function initWallet() {
+    const btn = $("wallet-btn");
+    if (btn) btn.addEventListener("click", () => {
+      if (state.address) {
+        document.getElementById("tavern").scrollIntoView({ behavior: "smooth" });
+        return;
+      }
+      connect().catch(() => {});
+    });
+    renderSeat();
+    // Adena injects itself after the page loads; follow account changes.
+    const hook = () => {
+      const adena = wallet();
+      if (!adena || typeof adena.On !== "function") return;
+      adena.On("changedAccount", (addr) => { if (state.address && typeof addr === "string") setAddress(addr); });
+      adena.On("changedNetwork", () => { if (state.address) load(); });
+    };
+    if (document.readyState === "complete") hook(); else window.addEventListener("load", hook);
+  }
+
   drawGnomes();
+  initWallet();
   load();
   // Keep the board current while the tab is visible.
-  setInterval(() => { if (!document.hidden) load(); }, 60000);
+  setInterval(() => { if (!document.hidden && !state.busy.size) load(); }, 60000);
 })();

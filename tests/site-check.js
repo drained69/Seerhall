@@ -3,15 +3,23 @@
 // pointed at the node's RPC, and compares everything it shows with what
 // the realm returns. Then checks the offline fallback.
 //
+// With KEYS, KEY and ADDR (a gnokey home, an unlocked key with an empty
+// password, and its address) it also plays a forecast through the page:
+// a stand-in for the Adena wallet signs the exact message the page builds
+// with gnokey, and the result is read back from the realm.
+//
 //   RPC=http://127.0.0.1:26657 PKG=gno.land/r/<ns>/seerhall/hall \
-//   SCORE=gno.land/p/<ns>/seerhall/score [SHOTS=dir] node tests/site-check.js
+//   SCORE=gno.land/p/<ns>/seerhall/score CHAIN=dev \
+//   [KEYS=dir KEY=name ADDR=g1...] [SHOTS=dir] node tests/site-check.js
 const { chromium } = require('playwright');
+const { execFileSync } = require('child_process');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
 const SITE = path.resolve(__dirname, '..', 'site');
-const { RPC, PKG, SCORE, SHOTS } = process.env;
+const { RPC, PKG, SCORE, SHOTS, KEYS, KEY, ADDR } = process.env;
+const CHAIN = process.env.CHAIN || 'dev';
 if (!RPC || !PKG || !SCORE) { console.error('set RPC, PKG and SCORE'); process.exit(2); }
 
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -86,7 +94,7 @@ function shape(svg) {
     await page.route((url) => !url.href.startsWith(origin) && !url.href.startsWith(RPC),
       (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
 
-    const qs = `?rpc=${encodeURIComponent(RPC)}&pkg=${encodeURIComponent(PKG)}`;
+    const qs = `?rpc=${encodeURIComponent(RPC)}&pkg=${encodeURIComponent(PKG)}&chain=${CHAIN}`;
     const res = await page.goto(origin + '/' + qs);
     check(res.status() === 200, `${name}: HTTP ${res.status()}`);
     await page.waitForFunction(() => document.getElementById('stat-questions').textContent !== '–', null, { timeout: 15000 })
@@ -101,7 +109,8 @@ function shape(svg) {
       heroStatus: document.getElementById('hero-status').textContent,
       heroLink: document.getElementById('hero-link').href,
       cards: [...document.querySelectorAll('#questions .q')].map((a) => ({
-        href: a.href, title: a.querySelector('.q__title').textContent,
+        href: a.querySelector('.q__title').href, title: a.querySelector('.q__title').textContent,
+        form: !!a.querySelector('form.play input[type=range]'),
         status: a.querySelector('.tag').textContent, crowd: a.querySelector('strong').textContent,
       })),
       gnomes: [...document.querySelectorAll('[data-gnome]')].map((e) => ({
@@ -130,6 +139,7 @@ function shape(svg) {
       check(q && c.title === q.title, `${name}: card #${id} title "${c.title}"`);
       check(q && c.status === q.status, `${name}: card #${id} status "${c.status}"`);
       check(q && c.crowd === (q.forecasts ? `${q.crowd}%` : '–'), `${name}: card #${id} crowd "${c.crowd}"`);
+      check(q && c.form === (q.status === 'open'), `${name}: card #${id} forecast form ${c.form ? 'shown' : 'missing'}`);
     }
     // The site's gnomes must be drawn exactly like the realm's.
     for (const g of seen.gnomes) {
@@ -160,11 +170,110 @@ function shape(svg) {
   }));
   check(off.status === 'offline' && off.count === '–' && off.notice, `offline fallback: ${JSON.stringify(off)}`);
 
+
+  // Without a wallet, connecting explains how to get one.
+  {
+    const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+    await page.route((url) => !url.href.startsWith(origin) && !url.href.startsWith(RPC),
+      (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+    await page.goto(`${origin}/?rpc=${encodeURIComponent(RPC)}&pkg=${encodeURIComponent(PKG)}&chain=${CHAIN}`);
+    await page.click('#wallet-btn');
+    const text = await page.locator('#seat').innerText();
+    check(/No gno.land wallet found/.test(text) && (await page.locator('#seat a[href="https://adena.app"]').count()) === 1,
+      `no-wallet prompt: "${text}"`);
+    await page.close();
+  }
+
+  // With a wallet: connect, forecast, and read the forecast back from the realm.
+  const target = questions.find((q) => q.status === 'open');
+  if (KEYS && KEY && ADDR && target) {
+    const page = await browser.newPage({ viewport: { width: 1366, height: 900 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route((url) => !url.href.startsWith(origin) && !url.href.startsWith(RPC),
+      (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+    let reject = false;
+    const sent = [];
+    // signAndSend checks the message the page built, then signs and
+    // broadcasts it with gnokey, as Adena would.
+    await page.exposeFunction('__signAndSend', (json) => {
+      const tx = JSON.parse(json);
+      sent.push(tx);
+      if (reject) return { status: 'failure', code: 4001, type: 'TRANSACTION_REJECTED', message: 'rejected' };
+      const m = tx.messages[0];
+      if (m.type !== '/vm.m_call' || m.value.caller !== ADDR || m.value.pkg_path !== PKG) {
+        return { status: 'failure', code: 1, type: 'INVALID_FORMAT', message: `bad message ${JSON.stringify(m)}` };
+      }
+      const args = m.value.args.flatMap((a) => ['-args', a]);
+      try {
+        const out = execFileSync('gnokey', ['maketx', 'call', '-home', KEYS, '-pkgpath', m.value.pkg_path, '-func', m.value.func,
+          ...args, '-gas-fee', `${tx.gasFee}ugnot`, '-gas-wanted', String(tx.gasWanted), '-broadcast',
+          '-chainid', tx.networkInfo.chainId, '-remote', RPC.replace(/^http/, 'tcp'), '-insecure-password-stdin', KEY],
+        { input: '\n', encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+        const hash = (/TX HASH:\s*(\S+)/.exec(out) || [])[1] || '';
+        return { status: 'success', code: 0, type: 'TRANSACTION_SUCCESS', message: '', data: { hash } };
+      } catch (e) {
+        return { status: 'failure', code: 4000, type: 'TRANSACTION_FAILED', message: String(e.stderr || e.stdout || e.message) };
+      }
+    });
+    await page.addInitScript(([addr, chain]) => {
+      const okRes = (type, data) => ({ status: 'success', code: 0, type, message: '', data });
+      window.adena = {
+        AddEstablish: async () => okRes('CONNECTION_SUCCESS', true),
+        SwitchNetwork: async (c) => (c === chain ? okRes('SWITCH_NETWORK_SUCCESS')
+          : { status: 'failure', code: 4000, type: 'UNADDED_NETWORK', message: 'unknown network' }),
+        AddNetwork: async () => okRes('ADD_NETWORK_SUCCESS'),
+        GetAccount: async () => okRes('GET_ACCOUNT', { address: addr, chainId: chain, status: 'ACTIVE' }),
+        DoContract: async (p) => window.__signAndSend(JSON.stringify(p)),
+        On: () => {},
+      };
+    }, [ADDR, CHAIN]);
+    await page.goto(`${origin}/?rpc=${encodeURIComponent(RPC)}&pkg=${encodeURIComponent(PKG)}&chain=${CHAIN}`);
+    await page.waitForSelector(`#q-${target.id} form.play`);
+
+    const prob = 37;
+    const forecast = async (value) => {
+      await page.$eval(`#q-${target.id} input[type=range]`, (r, v) => {
+        r.value = String(v); r.dispatchEvent(new Event('input', { bubbles: true }));
+      }, value);
+      await page.click(`#q-${target.id} .play__btn`);
+      await page.waitForFunction((id) => {
+        const m = document.querySelector(`#q-${id} .play__msg`);
+        return m && /play__msg--(ok|err)/.test(m.className);
+      }, target.id, { timeout: 60000 });
+      return page.$eval(`#q-${target.id} .play__msg`, (m) => ({ text: m.textContent, ok: m.classList.contains('play__msg--ok') }));
+    };
+
+    const first = await forecast(prob);
+    check(first.ok && first.text.includes(`${prob}%`), `forecast through the page: ${JSON.stringify(first)}`);
+    const onChain = parseInt(/\((\d+) int\)/.exec(await qeval(`${PKG}.ForecastOf(${target.id}, "${ADDR}")`))[1], 10);
+    check(onChain === prob, `realm recorded ${onChain}%, expected ${prob}%`);
+    const tx = sent[0];
+    check(tx && tx.messages[0].value.func === 'Forecast' && tx.messages[0].value.args.join(',') === `${target.id},${prob}`
+      && tx.messages[0].value.send === '', `message sent: ${JSON.stringify(tx && tx.messages[0])}`);
+    await page.waitForFunction(() => /Level \d/.test(document.getElementById('seat').textContent), null, { timeout: 15000 })
+      .catch(() => failures.push(`seat never showed the player's level: ${'' }`));
+    await page.waitForFunction((args) => {
+      const l = document.querySelector(`#q-${args[0]} .play__label`);
+      return l && l.textContent.includes(`${args[1]}%`);
+    }, [target.id, prob], { timeout: 15000 }).catch(() => failures.push('card never showed "Your forecast"'));
+    check((await page.locator('#wallet-btn').innerText()).startsWith(ADDR.slice(0, 7)), 'nav button does not show the address');
+
+    reject = true;
+    const second = await forecast(55);
+    check(!second.ok && /cancelled/.test(second.text), `rejected signature: ${JSON.stringify(second)}`);
+    check(!errors.length, `wallet flow errors: ${errors.join(' | ')}`);
+    if (SHOTS) {
+      await page.locator('#tavern').screenshot({ path: path.join(SHOTS, 'site-forecast.png') });
+    }
+    await page.close();
+  }
+
   await browser.close();
   server.close();
   if (failures.length) {
     for (const f of failures) console.log(`✘ ${f}`);
     process.exit(1);
   }
-  console.log(`site matches the chain at desktop and phone widths (${count} questions, ${total} forecasts), offline fallback works`);
+  console.log(`site matches the chain at desktop and phone widths (${count} questions, ${total} forecasts); offline fallback, wallet prompt${KEYS ? ' and a forecast signed through the page' : ''} work`);
 })().catch((e) => { console.error(e); process.exit(1); });

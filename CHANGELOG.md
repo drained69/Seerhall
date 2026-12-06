@@ -8,10 +8,15 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **Website** (`site/`): a static landing page that reads questions and
-  stats live from the Onyx RPC with `vm/qeval`, draws the same gnomes as
-  the realm, and falls back to a link when the RPC is unreachable.
-- A GitHub Pages workflow that publishes `site/`.
+- **Website** (`site/`): a static site that reads questions and stats live
+  from the Onyx RPC with `vm/qeval`, draws the same gnomes as the realm,
+  and lets players connect the Adena wallet and forecast from the page.
+  It shows the connected player's level, rating and current forecasts,
+  and falls back to a link when the RPC is unreachable. Ready for Vercel
+  (`site/vercel.json`).
+- `tests/site-check.js`, run by `make e2e`: checks every number, question
+  and gnome on the site against a real node, and signs a forecast through
+  the page.
 
 ## [1.0.0] - 2026-12-06
 
@@ -42,4 +47,4 @@ First release, deployed on the gno.land Onyx testnet.
 - **Documentation**: rules, API reference, architecture, deployment guide
   and FAQ.
 
-[1.0.0]: https://github.com/drained69/gnome/commits/claude/keen-ptolemy-j856sr
+[1.0.0]: https://github.com/drained69/Seerhall/commits/claude/keen-ptolemy-j856sr

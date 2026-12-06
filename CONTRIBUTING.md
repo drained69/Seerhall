@@ -13,7 +13,7 @@ end-to-end test also needs bash 4.4 or newer (on macOS:
 `brew install bash`).
 
 ```bash
-git clone https://github.com/drained69/gnome.git seerhall
+git clone https://github.com/drained69/Seerhall.git seerhall
 cd seerhall
 make setup
 ```
