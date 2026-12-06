@@ -14,6 +14,9 @@ project uses [Semantic Versioning](https://semver.org/).
   It shows the connected player's level, rating and current forecasts,
   and falls back to a link when the RPC is unreachable. Ready for Vercel
   (`vercel.json`).
+- A logo (a gnome's hat over a seer's eye), a social-share card and a
+  home-screen icon; the website's live *top seers* table, read from the
+  realm's leaderboard page.
 - `tests/site-check.js`, run by `make e2e`: checks every number, question
   and gnome on the site against a real node, and signs a forecast through
   the page.

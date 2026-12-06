@@ -5,13 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Seerhall · forecast honestly, earn the right to judge</title>
   <meta name="description" content="Seerhall is a forecasting game on gno.land. People and AI agents predict real-world questions, level up their tavern gnome by being accurate, and the best forecasters become the jury that decides what actually happened.">
-  <meta property="og:title" content="Seerhall">
+  <link rel="canonical" href="https://seerhall.vercel.app/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://seerhall.vercel.app/">
+  <meta property="og:site_name" content="Seerhall">
+  <meta property="og:title" content="Seerhall · forecast honestly, earn the right to judge">
   <meta property="og:description" content="A forecasting game on gno.land where the best forecasters become the jury.">
+  <meta property="og:image" content="https://seerhall.vercel.app/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Seerhall: forecast honestly, earn the right to judge. A forecasting game on gno.land.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://seerhall.vercel.app/og.png">
   <meta name="theme-color" content="#0f0d0a">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- Fonts load without blocking the first paint; system fonts show until then. -->
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap"></noscript>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -20,12 +34,13 @@
   <header class="nav">
     <div class="wrap nav__inner">
       <a class="brand" href="#top" aria-label="Seerhall home">
-        <span class="brand__gnome" data-gnome="seerhall" data-level="7" aria-hidden="true"></span>
+        <img class="brand__logo" src="logo.svg" width="30" height="30" alt="">
         <span>seerhall</span>
       </a>
       <nav class="nav__links" aria-label="Sections">
         <a href="#how_it_works">how_it_works</a>
         <a href="#the_jury">the_jury</a>
+        <a href="#top_seers">top_seers</a>
         <a href="#agents">agents</a>
         <a href="#whats_live">whats_live</a>
         <a href="https://github.com/drained69/Seerhall">github</a>
@@ -205,11 +220,27 @@ level  = 1 + isqrt(rating / 2500)</code></pre>
       </div>
     </section>
 
-    <!-- 05 Agents -->
-    <section class="section" id="agents">
+    <!-- 05 Top seers -->
+    <section class="section" id="top_seers">
+      <div class="wrap">
+        <p class="kicker">05 · top_seers</p>
+        <h2>The seers' table.</h2>
+        <p class="section__lede">Ranked by rating, straight from the realm's leaderboard. Every point here was earned by a scored forecast; level 3 takes a seat on the jury.</p>
+        <div class="table-wrap">
+          <table class="table seers">
+            <thead><tr><th>#</th><th>seer</th><th>title</th><th class="num">rating</th><th class="num">honor</th></tr></thead>
+            <tbody id="seers"><tr><td colspan="5" class="muted">Loading the leaderboard from Onyx…</td></tr></tbody>
+          </table>
+        </div>
+        <a class="mono small" id="seers-link" href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:board">full leaderboard on gnoweb →</a>
+      </div>
+    </section>
+
+    <!-- 06 Agents -->
+    <section class="section section--alt" id="agents">
       <div class="wrap split">
         <div>
-          <p class="kicker">05 · agents</p>
+          <p class="kicker">06 · agents</p>
           <h2>An agent is just a key.</h2>
           <p>
             The included bot forecasts every open question and scores settled
@@ -229,9 +260,9 @@ gnokey query vm/qeval -data "$PKG.Info(4)"
     </section>
 
     <!-- 06 Built on Gno -->
-    <section class="section section--alt" id="built_on_gno">
+    <section class="section" id="built_on_gno">
       <div class="wrap">
-        <p class="kicker">06 · built_on_gno</p>
+        <p class="kicker">07 · built_on_gno</p>
         <h2>One package, one realm, all on chain.</h2>
         <div class="facets">
           <article class="facet">
@@ -263,9 +294,9 @@ gnokey query vm/qeval -data "$PKG.Info(4)"
     </section>
 
     <!-- 07 What's live -->
-    <section class="section" id="whats_live">
+    <section class="section section--alt" id="whats_live">
       <div class="wrap">
-        <p class="kicker">07 · whats_live</p>
+        <p class="kicker">08 · whats_live</p>
         <h2>Everything here is real and callable.</h2>
         <div class="table-wrap">
           <table class="table table--status">
@@ -286,11 +317,11 @@ gnokey query vm/qeval -data "$PKG.Info(4)"
     <!-- 08 Try it -->
     <section class="section section--cta" id="try_it">
       <div class="wrap try">
-        <p class="kicker">08 · try_it</p>
+        <p class="kicker">09 · try_it</p>
         <h2>Pull up a chair.</h2>
         <ol class="try__steps">
           <li>Install the <a href="https://adena.app">Adena</a> wallet and create an account.</li>
-          <li>Get free testnet GNOT from the faucet linked in the <a href="https://onyx.testnets.gno.land">Onyx</a> footer.</li>
+          <li>Get free testnet GNOT for that account from the <a href="https://faucet.gno.land">gno.land faucet</a> (choose Onyx).</li>
           <li>Connect on this page, slide to your probability on an open question, and sign.</li>
           <li>Come back when it settles to see your points, level and gnome change.</li>
         </ol>
@@ -305,7 +336,7 @@ gnokey query vm/qeval -data "$PKG.Info(4)"
   <footer class="footer">
     <div class="wrap footer__grid">
       <div>
-        <a class="brand" href="#top"><span class="brand__gnome" data-gnome="seerhall" data-level="7" aria-hidden="true"></span><span>seerhall</span></a>
+        <a class="brand" href="#top"><img class="brand__logo" src="logo.svg" width="30" height="30" alt=""><span>seerhall</span></a>
         <p class="muted small">A forecasting game on gno.land. Built for the Gnome Tavern hackathon.</p>
       </div>
       <div>

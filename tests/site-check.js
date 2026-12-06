@@ -49,6 +49,16 @@ async function qeval(expr) {
   if (base.Error) throw new Error(`${expr}: ${base.Log}`);
   return Buffer.from(base.Data || '', 'base64').toString();
 }
+async function abciRaw(p, data) {
+  const res = await fetch(RPC, {
+    method: 'POST',
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'abci_query', params: { path: p, data: Buffer.from(data).toString('base64') } }),
+  });
+  const base = (await res.json()).result.response.ResponseBase;
+  if (base.Error) throw new Error(`${data}: ${base.Log}`);
+  return Buffer.from(base.Data || '', 'base64').toString();
+}
+const str2 = (s) => s;
 const str = (out) => JSON.parse(/^\(("(?:[^"\\]|\\.)*") string\)$/s.exec(out.trim())[1]);
 
 // shape reduces an SVG to its drawing: element names, geometry and colours,
@@ -122,6 +132,10 @@ function shape(svg) {
       relativeLinks: [...document.querySelectorAll('a[href]')].map((a) => a.getAttribute('href'))
         .filter((h) => !/^(https?:|#)/.test(h)),
       missingAlt: document.querySelectorAll('img:not([alt])').length,
+      seers: [...document.querySelectorAll('#seers tr')].map((r) => ({
+        cells: [...r.cells].map((c) => c.textContent.trim()), href: (r.querySelector('a') || {}).href || '',
+      })),
+      logo: (document.querySelector('.brand__logo') || {}).naturalWidth || 0,
     }));
 
     check(seen.count === String(count), `${name}: shows ${seen.count} questions, chain has ${count}`);
@@ -146,7 +160,23 @@ function shape(svg) {
       const realm = str(await qeval(`${SCORE}.Gnome(${JSON.stringify(g.seed)}, ${g.level}).String()`));
       check(g.svg && shape(g.svg) === shape(realm), `${name}: gnome ${g.seed}/${g.level} differs from the realm's`);
     }
-    check(seen.gnomes.length >= 6, `${name}: only ${seen.gnomes.length} gnomes`);
+    // The seers' table must match the realm's leaderboard page.
+    const board = str2(await abciRaw('vm/qrender', `${PKG}:board`)).split('\n')
+      .map((l) => /^\|\s*(\d+)\s*\|\s*\[([^\]]+)\]\([^)]*:p\/(g1[0-9a-z]+)\)\s*\|\s*(\d+)\s+([^|]+?)\s*\|\s*([+-]?\d+)\s*\|/.exec(l.trim()))
+      .filter(Boolean).slice(0, 10);
+    if (board.length) {
+      check(seen.seers.length === board.length, `${name}: ${seen.seers.length} seers shown, realm has ${board.length}`);
+      board.forEach((m, i) => {
+        const row = seen.seers[i] || { cells: [], href: '' };
+        const rating = (+m[6] > 0 ? '+' : +m[6] < 0 ? '−' : '') + Math.abs(+m[6]).toLocaleString('en');
+        check(row.cells[0] === m[1] && row.cells[1] === m[2] && row.href.endsWith(`:p/${m[3]}`) && row.cells[3] === rating,
+          `${name}: seer row ${i + 1} ${JSON.stringify(row.cells)} vs realm ${m.slice(1, 7)}`);
+      });
+    } else {
+      check(seen.seers.length === 1 && /No one has been scored/.test(seen.seers[0].cells[0]), `${name}: empty leaderboard message`);
+    }
+    check(seen.logo > 0, `${name}: logo did not load`);
+    check(seen.gnomes.length >= 4, `${name}: only ${seen.gnomes.length} gnomes`);
     check(seen.overflow <= 0, `${name}: page scrolls sideways by ${seen.overflow}px`);
     check(!seen.brokenAnchors.length, `${name}: broken anchors ${seen.brokenAnchors}`);
     check(!seen.relativeLinks.length, `${name}: relative links ${seen.relativeLinks} (they break when hosted)`);

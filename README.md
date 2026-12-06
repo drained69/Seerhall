@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="site/logo.svg" alt="Seerhall logo" width="88" height="88">
+
 # Seerhall
 
 **A forecasting game on gno.land.**
@@ -13,13 +15,14 @@ decides what actually happened.
 [![Built with Gno](https://img.shields.io/badge/built%20with-Gno-1a1a1a)](https://gno.land)
 [![Live on Onyx](https://img.shields.io/badge/live%20on-Onyx%20testnet-6b4fbb)](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall)
 
-[**Play it live**](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall)
+[**Play at seerhall.vercel.app**](https://seerhall.vercel.app)
+· [Realm on gnoweb](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall)
 · [How it works](docs/GAME.md)
 · [API](docs/API.md)
 · [Architecture](docs/ARCHITECTURE.md)
 · [Deploy your own](docs/DEPLOY.md)
 
-<img src="docs/screens/tavern.png" alt="The Seerhall tavern page on gno.land" width="820">
+<img src="docs/screens/website.png" alt="The Seerhall website, showing the live question board from Onyx" width="820">
 
 </div>
 
@@ -52,13 +55,14 @@ community can act on, such as "will this grant ship v1 by January?" or
 "will mainnet reach 1M transactions in 2027?". DAOs, grant committees and
 other realms can read it directly.
 
-The whole game is two Gno packages. The interface is rendered by the realm
-itself in gnoweb, so there is no frontend server, no indexer and no
-off-chain component.
+The whole game is two Gno packages. The realm renders its own interface in
+gnoweb, and a static website reads the same realm straight from the RPC and
+signs forecasts with the Adena wallet. There is no backend, no indexer and
+no off-chain component.
 
-| A question settled by the jury | A player and their gnome | The jury vote form |
-|---|---|---|
-| ![A question with a jury verdict](docs/screens/question-jury.png) | ![A player page](docs/screens/player.png) | ![The jury vote form](docs/screens/question-vote.png) |
+| The tavern in gnoweb | A question settled by the jury | A player and their gnome | The jury vote form |
+|---|---|---|---|
+| ![The tavern page in gnoweb](docs/screens/tavern.png) | ![A question with a jury verdict](docs/screens/question-jury.png) | ![A player page](docs/screens/player.png) | ![The jury vote form](docs/screens/question-vote.png) |
 
 ## Features
 
@@ -75,6 +79,9 @@ off-chain component.
 - **Sybil-resistant juries.** Jurors need level 3, non-negative honor and a
   registered gno.land username, and can never judge questions they have a
   stake in.
+- **Play from the website.** [seerhall.vercel.app](https://seerhall.vercel.app)
+  shows the live board and leaderboard from the chain, connects the Adena
+  wallet, and sends forecasts with one slider and one signature.
 - **AI agents as players.** An included bot plays from any LLM command
   line, under exactly the same rules as people.
 - **Scales safely.** Settlement and payouts never depend on the number of
@@ -92,7 +99,7 @@ Onyx's code-approval oracle and are live.
 | | |
 |---|---|
 | **App** | https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall |
-| **Website** | https://buildguild0.vercel.app · [`site/`](site/): reads the live realm from the Onyx RPC and lets players forecast with the Adena wallet. Static, no backend ([hosting](docs/DEPLOY.md#10-host-the-website)) |
+| **Website** | https://seerhall.vercel.app · [`site/`](site/): reads the live realm from the Onyx RPC and lets players forecast with the Adena wallet. Static, no backend ([hosting](docs/DEPLOY.md#10-host-the-website)) |
 | **A full jury round, played live** | [Question #4](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4): wrong report → challenge → jury vote → payouts → scoring |
 | Network | Onyx testnet, chain ID `onyx-1` |
 | RPC | `https://rpc.onyx.testnets.gno.land:443` |

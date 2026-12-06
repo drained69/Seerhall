@@ -17,7 +17,6 @@
   const PKG = params.get("pkg") || "gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall";
   const CHAIN = params.get("chain") || "onyx-1";
   const WEB = "https://onyx.testnets.gno.land/" + PKG.replace(/^gno\.land\//, "");
-  const ONYX = "https://onyx.testnets.gno.land";
   const MAX_QUESTIONS = 24; // newest questions read for the board and stats
   // A forecast uses about 8M gas; the minimum price is 1 ugnot per 1000 gas.
   const GAS_WANTED = 30000000;
@@ -96,6 +95,15 @@
   // qeval evaluates expr in the realm and returns the raw result text,
   // e.g. `("1|open|…" string)` or `(4 int)`.
   async function qeval(expr) {
+    return abci("vm/qeval", `${PKG}.${expr}`);
+  }
+
+  // qrender returns the markdown the realm renders for path (as gnoweb shows it).
+  async function qrender(path) {
+    return abci("vm/qrender", `${PKG}:${path}`);
+  }
+
+  async function abci(queryPath, data) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 8000);
     try {
@@ -106,7 +114,7 @@
           jsonrpc: "2.0",
           id: 1,
           method: "abci_query",
-          params: { path: "vm/qeval", data: b64encode(`${PKG}.${expr}`) },
+          params: { path: queryPath, data: b64encode(data) },
         }),
         signal: ctrl.signal,
       });
@@ -216,6 +224,7 @@
     drafts: new Map(), // question id → slider value the player picked
     busy: new Set(), // question ids with a transaction in flight
     notes: new Map(), // question id → { kind, text } shown under the card
+    seers: [], // leaderboard rows
   };
 
   // ---------- hero, stats, board ----------
@@ -226,9 +235,9 @@
     status.className = `tag ${statusClass(q.status)}`;
     $("hero-id").textContent = `#${q.id}`;
     $("hero-title").textContent = q.title;
-    $("hero-crowd").textContent = q.forecasts ? `${q.crowd}%` : "–";
+    $("hero-crowd").textContent = q.forecasts ? `${q.crowd}%` : "No forecasts yet:";
     $("hero-fill").style.width = `${q.forecasts ? q.crowd : 0}%`;
-    $("hero-seers").textContent = `${seers(q.forecasts)} · ${timing(q)}`;
+    $("hero-seers").textContent = `${q.forecasts ? seers(q.forecasts) : "be the first"} · ${timing(q)}`;
     $("hero-link").href = `${WEB}:q/${q.id}`;
     const play = $("hero-play");
     if (play) {
@@ -299,8 +308,12 @@
 
     const foot = el("div", "q__foot");
     const crowd = el("span");
-    crowd.append(el("strong", "", q.forecasts ? `${q.crowd}%` : "–"), document.createTextNode(" YES"));
-    foot.append(crowd, el("span", "", `${seers(q.forecasts)} · ${timing(q)}`));
+    if (q.forecasts) {
+      crowd.append(el("strong", "", `${q.crowd}%`), document.createTextNode(" YES"));
+    } else {
+      crowd.append(el("strong", "", "No forecasts yet"));
+    }
+    foot.append(crowd, el("span", "", `${q.forecasts ? seers(q.forecasts) : "be the first"} · ${timing(q)}`));
 
     card.append(head, title, bar, foot);
     if (q.status === "open") {
@@ -380,9 +393,66 @@
       if (state.address) await loadMine();
       renderBoard();
       state.loaded = true;
+      loadSeers();
     } catch (err) {
       // A failed refresh keeps the last good data on screen.
       if (!state.loaded) renderOffline(err);
+    }
+  }
+
+  // ---------- top seers ----------
+
+  // parseBoard reads the leaderboard table the realm renders at ":board":
+  //   | 1 | [name](/r/…/hall:p/g1…) | 2 Hedge Seer | +4500 | +1 |
+  function parseBoard(md) {
+    const rows = [];
+    const re = /^\|\s*(\d+)\s*\|\s*\[([^\]]+)\]\([^)]*:p\/(g1[0-9a-z]+)\)\s*\|\s*(\d+)\s+([^|]+?)\s*\|\s*([+-]?\d+)\s*\|\s*([+-]?\d+)\s*\|/;
+    for (const line of md.split("\n")) {
+      const m = re.exec(line.trim());
+      if (m) rows.push({ rank: +m[1], name: m[2], address: m[3], level: +m[4], title: m[5], rating: +m[6], honor: +m[7] });
+    }
+    return rows;
+  }
+
+  const signed = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${fmt.format(Math.abs(n))}`;
+
+  function renderSeers() {
+    const body = $("seers");
+    if (!body) return;
+    body.replaceChildren();
+    if (!state.seers.length) {
+      const tr = el("tr");
+      const td = el("td", "muted", "No one has been scored yet. Forecast an open question and be the first on the table.");
+      td.colSpan = 5;
+      tr.append(td);
+      body.append(tr);
+      return;
+    }
+    for (const r of state.seers.slice(0, 10)) {
+      const tr = el("tr", r.address === state.address ? "is-you" : "");
+      const who = el("td");
+      const seer = el("div", "seer");
+      const g = el("span", "seer__gnome");
+      g.setAttribute("aria-hidden", "true");
+      g.innerHTML = gnomeSVG(r.address, r.level);
+      seer.append(g, link(`${WEB}:p/${r.address}`, "", r.name));
+      who.append(seer);
+      tr.append(el("td", "", String(r.rank)), who, el("td", "", `Lv ${r.level} · ${r.title}`),
+        el("td", `num ${r.rating > 0 ? "pos" : r.rating < 0 ? "neg" : ""}`, signed(r.rating)),
+        el("td", "num", signed(r.honor)));
+      body.append(tr);
+    }
+  }
+
+  async function loadSeers() {
+    try {
+      state.seers = parseBoard(await qrender("board"));
+      renderSeers();
+    } catch (err) {
+      if (!state.seers.length) {
+        const body = $("seers");
+        if (body) body.innerHTML = '<tr><td colspan="5" class="muted">The leaderboard couldn\'t be loaded right now.</td></tr>';
+      }
     }
   }
 
@@ -492,6 +562,7 @@
     state.notes.clear();
     setWalletButton();
     renderSeat();
+    renderSeers();
     if (state.loaded) {
       await loadMine();
       renderBoard();
@@ -509,7 +580,7 @@
       "insufficient funds", "insufficient fee", "account not found",
     ].find((m) => log.toLowerCase().includes(m));
     if (known === "account not found" || known === "insufficient funds") {
-      return "This account needs testnet GNOT first. Use the faucet linked in the Onyx footer.";
+      return "This account needs testnet GNOT first: get some free at faucet.gno.land, then try again.";
     }
     if (known) return known[0].toUpperCase() + known.slice(1) + ".";
     const line = log.split("\n").map((s) => s.trim()).find(Boolean);
@@ -547,8 +618,7 @@
       if (!ok(res)) return note("err", explain(res));
       state.mine.set(id, prob);
       state.drafts.delete(id);
-      const hash = res.data && res.data.hash;
-      note("ok", `Forecast saved: ${prob}% on #${id}.`, hash ? { href: `${ONYX}/tx/${encodeURIComponent(hash)}`, linkText: "Transaction →" } : {});
+      note("ok", `Forecast saved: ${prob}% on #${id}.`, { href: `${WEB}:p/${state.address}`, linkText: "Your page →" });
       load();
       renderSeat();
     } catch (err) {
@@ -578,6 +648,7 @@
   }
 
   drawGnomes();
+  if ($("seers-link")) $("seers-link").href = `${WEB}:board`;
   initWallet();
   load();
   // Keep the board current while the tab is visible.

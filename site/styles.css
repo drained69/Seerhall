@@ -47,7 +47,7 @@ p code, li code, td code {
   border-radius: 6px;
   padding: 0.08em 0.4em;
 }
-h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.1; margin: 0; letter-spacing: -0.02em; }
+h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.1; margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
 h2 { font-size: clamp(1.8rem, 3.6vw, 2.6rem); margin-bottom: 1rem; }
 h3 { font-size: 1.2rem; margin-bottom: 0.5rem; }
 p { margin: 0 0 1rem; }
@@ -78,7 +78,7 @@ p { margin: 0 0 1rem; }
   color: var(--text); font: 600 1.05rem var(--font-mono); letter-spacing: -0.01em;
 }
 .brand:hover { text-decoration: none; }
-.brand__gnome { width: 30px; height: 35px; display: inline-block; }
+.brand__logo { width: 30px; height: 30px; border-radius: 8px; }
 .nav__links { display: flex; gap: 22px; margin-left: auto; }
 .nav__links::-webkit-scrollbar { display: none; }
 .nav__links a { color: var(--muted); font: 400 0.85rem var(--font-mono); }
@@ -339,4 +339,19 @@ p { margin: 0 0 1rem; }
   .play__range { flex: 1 1 0; }
   .play__btn { flex: 1 1 100%; height: 42px; }
   .seat > .btn { flex: 1 1 100%; }
+}
+
+/* ---------- top seers ---------- */
+.seers td, .seers th { vertical-align: middle; }
+.seers .num { text-align: right; font-family: var(--font-mono); }
+.seers td:first-child { width: 3.5ch; color: var(--muted); font-family: var(--font-mono); }
+.seer { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.seer__gnome { width: 34px; height: 40px; flex: none; }
+.seer a { font-family: var(--font-mono); font-size: 0.9rem; color: var(--text); }
+.seers tr.is-you { background: var(--accent-soft); }
+.seers tr.is-you .seer a::after { content: " · you"; color: var(--accent); }
+#seers-link { display: inline-block; margin-top: 16px; }
+@media (max-width: 560px) {
+  .seers th:nth-child(3), .seers td:nth-child(3) { display: none; }
+  .seers th, .seers td { padding: 11px 8px; }
 }
