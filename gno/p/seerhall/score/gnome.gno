@@ -4,6 +4,8 @@ import (
 	"gno.land/p/nt/svg/v0"
 )
 
+// Palettes for a gnome's hat and robe; the address hash picks one of each,
+// so every player's gnome looks a little different.
 var (
 	hatColors  = []string{"#c0392b", "#2e86c1", "#28b463", "#8e44ad", "#d68910", "#17a589", "#cb4335", "#2c3e50"}
 	robeColors = []string{"#5d6d7e", "#7d6608", "#1d8348", "#6c3483", "#1f618d", "#784212"}
@@ -62,6 +64,7 @@ func hash(s string) uint32 {
 	return h
 }
 
+// itoa formats an int (this package avoids importing strconv).
 func itoa(n int) string {
 	if n == 0 {
 		return "0"

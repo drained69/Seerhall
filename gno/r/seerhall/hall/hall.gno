@@ -2,7 +2,7 @@
 // real-world questions, level up by being accurate, and the most accurate
 // players become the jury that settles disputed outcomes.
 //
-// Lifecycle of a question:
+// # Lifecycle of a question
 //
 //	Ask       a host posts a question, its resolution criteria, when
 //	          forecasting closes and when the outcome can be reported.
@@ -12,9 +12,42 @@
 //	Challenge within the challenge window, anyone who disagrees posts an
 //	          equal deposit; the question goes to the jury.
 //	Vote      eligible jurors vote during the vote window.
-//	Finalize  anyone settles it: forecasts are scored, deposits paid out.
+//	Finalize  anyone settles it: deposits are paid out and the first
+//	          ScoreBatch forecasts are scored.
+//	Score     anyone grades the next ScoreBatch forecasts, until all are.
 //
-// See score for how forecasts are graded.
+// Nothing happens in the background: every phase is derived from the
+// clock (see Question.status), and whoever calls Finalize after a window
+// ends moves the question forward.
+//
+// # Roles
+//
+//	admin   the deployer (transferable): appoints hosts and elders, sets
+//	        the rules for questions asked from then on.
+//	host    asks questions; cannot forecast on its own questions.
+//	player  anyone: forecasts, reports, challenges, finalizes, scores.
+//	juror   an elder, or a player at Params.JuryMinLevel or above with
+//	        non-negative honor (and a username if Params.RequireName),
+//	        who did not take part in the question. See CanJudge.
+//
+// # Money
+//
+// The only coins the realm holds are report and challenge deposits. They
+// are accepted only from a direct wallet call, for the exact amount (see
+// takeBond), and paid out once, by Finalize (see judge). Every other
+// function rejects coins (see noCoins).
+//
+// # Files
+//
+//	hall.gno     types, state, limits, the leaderboard index
+//	play.gno     Ask, Forecast
+//	resolve.gno  Report, Challenge, Vote, CanJudge, Finalize, Score, payouts
+//	admin.gno    hosts, elders, parameters, admin transfer
+//	api.gno      read-only queries for agents and other realms
+//	render.gno   the gnoweb pages
+//
+// See gno.land/p/seerhall/score for how forecasts are graded and how a
+// rating becomes a level.
 package hall
 
 import (
@@ -25,16 +58,23 @@ import (
 	"gno.land/p/nt/avl/v0"
 )
 
-// Outcome of a question.
+// Outcome of a question, as reported, challenged, voted or settled.
 type Outcome int
 
 const (
+	// None means not decided yet (the zero value).
 	None Outcome = iota
+	// Yes: the event in the question happened.
 	Yes
+	// No: the event did not happen.
 	No
+	// Invalid: the question could not be resolved as written (ambiguous
+	// criteria, the source disappeared, ...). Invalid questions are
+	// annulled and not scored.
 	Invalid
 )
 
+// String returns "YES", "NO", "INVALID", or "-" for None.
 func (o Outcome) String() string {
 	switch o {
 	case Yes:
@@ -47,6 +87,9 @@ func (o Outcome) String() string {
 	return "-"
 }
 
+// parseOutcome reads a user-supplied outcome ("yes", "no" or "invalid",
+// in lower, upper or title case). It panics on anything else, so None can
+// never be reported or voted.
 func parseOutcome(s string) Outcome {
 	switch s {
 	case "yes", "YES", "Yes":
@@ -169,13 +212,18 @@ var (
 	}
 )
 
+// init runs once, when the realm is deployed: the deployer becomes the
+// admin and the first host.
 func init() {
 	admin = unsafe.OriginCaller()
 	hosts.Set(admin.String(), true)
 }
 
+// now is the current block time in Unix seconds.
 func now() int64 { return time.Now().Unix() }
 
+// qkey is the questions tree key for an id: zero-padded to 10 digits, so
+// the tree iterates in numeric order (and ReverseIterate is newest first).
 func qkey(id int) string {
 	s := strconv.Itoa(id)
 	for len(s) < 10 {
@@ -184,6 +232,7 @@ func qkey(id int) string {
 	return s
 }
 
+// getQuestion returns question id, or panics if there is none.
 func getQuestion(id int) *Question {
 	v := questions.Get(qkey(id))
 	if v == nil {
@@ -192,6 +241,7 @@ func getQuestion(id int) *Question {
 	return v.(*Question)
 }
 
+// getPlayer returns addr's player record, or nil if addr never played.
 func getPlayer(addr address) *Player {
 	if v := players.Get(addr.String()); v != nil {
 		return v.(*Player)
@@ -199,6 +249,8 @@ func getPlayer(addr address) *Player {
 	return nil
 }
 
+// mustPlayer returns addr's player record, creating it if needed. A new
+// record is not added to the leaderboard until it is first scored.
 func mustPlayer(addr address) *Player {
 	if p := getPlayer(addr); p != nil {
 		return p

@@ -8,10 +8,24 @@ import (
 	"gno.land/p/seerhall/score"
 )
 
-// Read-only helpers for bots and agents (vm/qeval). Fields are separated
-// by "|"; titles are last because they may contain anything else.
+// Read-only queries for bots, agents and other realms. They need no
+// transaction: call them with
+//
+//	gnokey query vm/qeval -data 'gno.land/r/<ns>/seerhall/hall.Info(1)'
+//
+// Multi-field results are separated by "|"; a title is always last because
+// it may contain any other character. Times are Unix seconds (UTC) and
+// amounts are ugnot.
 
-// Info: id|status|closeAt|resolveAt|crowd%|forecasts|bond|title
+// Info returns a question's summary:
+//
+//	id|status|closeAt|resolveAt|crowd%|forecasts|bond|title
+//
+// status is one of: open, closed, awaiting report, reported, disputed,
+// final, annulled. crowd% is the rounded mean forecast (0 with no
+// forecasts); forecasts is how many players forecast it. Example:
+//
+//	1|open|1827619200|1830297600|70|1|1000000|Will Gno.land mainnet ...
 func Info(id int) string {
 	q := getQuestion(id)
 	avg, n := q.crowd()
@@ -58,7 +72,8 @@ func NeedsScoring() string {
 	return strings.Join(ids, ",")
 }
 
-// ForecastOf returns addr's forecast on question id, or 0.
+// ForecastOf returns addr's current forecast on question id (1-99), or 0
+// if addr has not forecast it.
 func ForecastOf(id int, addr address) int {
 	if v := getQuestion(id).forecasts.Get(addr.String()); v != nil {
 		return v.(int)
@@ -66,7 +81,12 @@ func ForecastOf(id int, addr address) int {
 	return 0
 }
 
-// PlayerInfo: rating|level|title|honor|forecasts|scored
+// PlayerInfo returns a player's record:
+//
+//	rating|level|title|honor|forecasts|scored
+//
+// forecasts counts questions forecast, scored those already graded. An
+// address that never played returns 0|1|Apprentice|0|0|0.
 func PlayerInfo(addr address) string {
 	var rating, honor int64
 	var forecasts, scored int

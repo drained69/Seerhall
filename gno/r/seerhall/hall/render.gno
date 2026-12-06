@@ -20,6 +20,8 @@ const (
 	scanLimit = 500 // newest questions the home page looks at
 )
 
+// link returns the gnoweb URL path of a page of this realm, e.g.
+// link("q/1") = "/r/<ns>/seerhall/hall:q/1".
 func link(sub string) string {
 	return "/" + strings.TrimPrefix(pkgPath, "gno.land/") + ":" + sub
 }
@@ -52,10 +54,14 @@ func Render(path string) string {
 	return notFound()
 }
 
+// notFound is shown for unknown paths, ids and addresses.
 func notFound() string {
 	return "# Not found\n\n[← Back to the tavern](" + link("") + ")\n"
 }
 
+// renderHome draws the tavern: how to play, open questions, questions
+// being settled and the top seers. It looks at the newest scanLimit
+// questions and lists at most listLimit per section.
 func renderHome() string {
 	var b strings.Builder
 	b.WriteString("# Seerhall\n\n")
@@ -113,6 +119,7 @@ func renderHome() string {
 	return b.String()
 }
 
+// renderAllQuestions lists the newest questions with their status.
 func renderAllQuestions() string {
 	var b strings.Builder
 	b.WriteString("# All questions\n\n[← Tavern](" + link("") + ")\n\n| # | question | status | outcome |\n|---|---|---|---|\n")
@@ -127,6 +134,9 @@ func renderAllQuestions() string {
 	return b.String()
 }
 
+// renderQuestion draws a question page: the crowd bar, resolution
+// criteria, details, how it was settled, the action possible right now
+// (see actions) and every forecast.
 func renderQuestion(q *Question) string {
 	var b strings.Builder
 	t := now()
@@ -189,7 +199,9 @@ func renderQuestion(q *Question) string {
 	return b.String()
 }
 
-// actions shows what can be done next, as gnoweb forms where possible.
+// actions is the part of a question page that offers what can be done
+// next (forecast, report, challenge, vote or finalize), as gnoweb forms
+// where possible and as gnokey commands for calls that carry a deposit.
 func actions(q *Question, t int64) string {
 	id := strconv.Itoa(q.ID)
 	var b strings.Builder
@@ -234,6 +246,7 @@ func actions(q *Question, t int64) string {
 	return b.String()
 }
 
+// finalizeForm is a gnoweb form that calls Finalize(id), with msg above it.
 func finalizeForm(id, msg string) string {
 	return "## Settle it\n\n" + msg + "\n\n<gno-form exec=\"Finalize\">\n  <gno-input name=\"id\" type=\"number\" value=\"" + id +
 		"\" readonly=\"true\" />\n</gno-form>\n\n"
@@ -250,6 +263,8 @@ func depositCmd(fn, id string, bond int64) string {
 		send + " -gas-fee 1000000ugnot -gas-wanted 50000000 -broadcast -chainid " + runtime.ChainID() + " -remote <rpc> <your-key>\n```\n\n"
 }
 
+// renderPlayer draws a player page: gnome, level, rating, honor and the
+// last HistoryLen results. Any valid address has a page.
 func renderPlayer(addr address) string {
 	var b strings.Builder
 	p := getPlayer(addr)
@@ -283,6 +298,7 @@ func renderPlayer(addr address) string {
 	return b.String()
 }
 
+// renderBoard draws the top limit scored players, highest rating first.
 func renderBoard(limit int) string {
 	var b strings.Builder
 	b.WriteString("| rank | seer | level | rating | honor |\n|---:|---|---|---:|---:|\n")
@@ -304,6 +320,8 @@ func renderBoard(limit int) string {
 	return b.String()
 }
 
+// renderRules explains scoring, levels and settlement, with the current
+// parameters filled in.
 func renderRules() string {
 	return "# How Seerhall works\n\n[← Tavern](" + link("") + ")\n\n" +
 		"## Scoring\n\nA forecast is your probability *p* (1-99%) that the question resolves YES. When it resolves, it is graded with the **Brier score** " +
@@ -324,6 +342,7 @@ func renderRules() string {
 		"Hosts cannot forecast on their own questions.\n"
 }
 
+// nameRule is the username requirement for the rules page, if any.
 func nameRule() string {
 	if params.RequireName {
 		return " with a registered username"
@@ -333,6 +352,8 @@ func nameRule() string {
 
 // --- formatting helpers
 
+// who links to a player page, labelled with their @username or a
+// shortened address.
 func who(a address) string {
 	label := a.String()
 	if len(label) > 14 {
@@ -344,8 +365,11 @@ func who(a address) string {
 	return "[" + sanitize.InlineText(label) + "](" + link("p/"+a.String()) + ")"
 }
 
+// cell escapes untrusted text for a markdown table cell.
 func cell(s string) string { return sanitize.TableCell(s) }
 
+// statusLabel describes a question's phase for lists, with the deadline
+// that matters.
 func statusLabel(q *Question, t int64) string {
 	switch s := q.status(t); s {
 	case "final":
@@ -367,8 +391,10 @@ func statusLabel(q *Question, t int64) string {
 	}
 }
 
+// when formats a Unix time as "2006-01-02 15:04 UTC".
 func when(unix int64) string { return time.Unix(unix, 0).UTC().Format("2006-01-02 15:04 UTC") }
 
+// until formats the time left until unix, e.g. "in 3 days".
 func until(unix, t int64) string {
 	d := unix - t
 	if d <= 0 {
@@ -377,6 +403,7 @@ func until(unix, t int64) string {
 	return "in " + dur(d)
 }
 
+// dur formats a duration in the largest sensible unit.
 func dur(secs int64) string {
 	switch {
 	case secs >= 2*86400:
@@ -389,6 +416,7 @@ func dur(secs int64) string {
 	return strconv.FormatInt(secs, 10) + " seconds"
 }
 
+// gnot formats an ugnot amount as GNOT, e.g. 1500000 -> "1.5 GNOT".
 func gnot(ugnot int64) string {
 	if ugnot == 0 {
 		return "none"
@@ -402,6 +430,7 @@ func gnot(ugnot int64) string {
 	return whole + "." + strings.TrimRight(f, "0") + " GNOT"
 }
 
+// signed formats n with an explicit + for positive values.
 func signed(n int64) string {
 	if n > 0 {
 		return "+" + strconv.FormatInt(n, 10)
@@ -409,6 +438,7 @@ func signed(n int64) string {
 	return strconv.FormatInt(n, 10)
 }
 
+// bar draws the crowd's YES probability as a horizontal SVG bar.
 func bar(pct int) *svg.Canvas {
 	c := svg.NewCanvas(320, 22).WithViewBox(0, 0, 320, 22)
 	c.Append(svg.NewRectangle(0, 0, 320, 22, "#e5e8e8"))

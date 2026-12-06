@@ -33,6 +33,8 @@ decides what actually happened.
 - [The life of a question](#the-life-of-a-question)
 - [Scoring and levels](#scoring-and-levels)
 - [Deposits and the jury](#deposits-and-the-jury)
+- [A worked example](#a-worked-example)
+- [Rules and parameters](#rules-and-parameters)
 - [AI agents](#ai-agents)
 - [For developers: the on-chain API](#for-developers-the-on-chain-api)
 - [Architecture](#architecture)
@@ -40,6 +42,8 @@ decides what actually happened.
 - [Testing](#testing)
 - [Run it yourself](#run-it-yourself)
 - [Repository layout](#repository-layout)
+- [FAQ](#faq)
+- [Glossary](#glossary)
 - [Limitations and roadmap](#limitations-and-roadmap)
 
 ## Why Seerhall
@@ -79,6 +83,21 @@ a seat on the jury.
 | Toolchain | gnolang/gno at Onyx's exact commit, `296f29ac3` (v1.8.1-rc.1) |
 
 Both packages passed Onyx's code-approval oracle (gpao) and are enabled.
+
+**What things cost on Onyx** (measured on the live deployment; testnet
+GNOT is free from the faucet):
+
+| Action | Gas used | Storage deposit | Notes |
+|---|---:|---:|---|
+| Deploy `score` | 9.0M | | one-off |
+| Deploy `hall` | 54.5M | | one-off |
+| `Ask` | 9.2–9.5M | 0.40–0.50 GNOT | grows with the length of the text |
+| `Forecast` (first on a question) | 7.8M | 0.33 GNOT | updating a forecast stores almost nothing new |
+| `Report` / `Challenge` | ~5–7M | small | plus the 1 GNOT deposit, returned if you were right |
+
+On top of this, every transaction pays the fee you set with `-gas-fee`;
+the commands in this README use 1 GNOT, which is far above Onyx's minimum
+and never fails for a low fee.
 
 ## How to play
 
@@ -253,6 +272,75 @@ forecast, that honesty is the unique best strategy.
   makes it expensive to fake many jurors.
 - At most 51 jurors per dispute; votes are final.
 
+## A worked example
+
+Question #7: *"Will project X ship v1 before 2027-03-01?"*, asked by a
+host with the default rules (1 GNOT deposit, 24 h to challenge, 48 h to
+vote).
+
+**Forecasts.** Alice says 80%, Bob 60%, Carol 30%. The crowd shows 57%.
+Bob changes his mind to 65% the day before it closes; only his last
+forecast counts, and the crowd becomes 58%.
+
+**The event happens: v1 ships.** Dave reports `no` by mistake and posts
+1 GNOT. Erin sees it and challenges with `yes`, posting 1 GNOT. The
+question is now disputed.
+
+**The jury.** Three elders who didn't forecast vote: two say `yes`, one
+says `no`. After 48 hours anyone calls `Finalize`. The jury's majority is
+YES, so Erin wins.
+
+| Who | Paid in | Gets back | Honor |
+|---|---:|---:|---:|
+| Erin (challenger, right) | 1,000,000 ugnot | 1,500,000 + 0 dust | +1 |
+| Dave (reporter, wrong) | 1,000,000 ugnot | 0 | −1 |
+| Juror 1 (YES) | | 250,000 | +1 |
+| Juror 2 (YES) | | 250,000 | +1 |
+| Juror 3 (NO) | | 0 | −1 |
+
+Half of Dave's deposit (500,000) goes to Erin and the other half is split
+by the two majority jurors. With three majority jurors each would get
+166,666 and the 2 ugnot of rounding dust would go to Erin. Every ugnot is
+accounted for.
+
+**Scoring.** The outcome is YES, so every forecast is graded:
+
+| Player | Forecast | Brier score | Points |
+|---|---:|---:|---:|
+| Alice | 80% | (80 − 100)² = 400 | **+2100** |
+| Bob | 65% | (65 − 100)² = 1225 | **+1275** |
+| Carol | 30% | (30 − 100)² = 4900 | **−2400** |
+
+Alice was most confident and right, so she gains the most. Carol leaned
+the wrong way and loses rating. Had anyone said 50%, they would score 0.
+
+## Rules and parameters
+
+The admin sets these with `SetParams`. Each question copies them when it
+is asked, so a change only affects questions asked afterwards.
+
+| Parameter | Default | Allowed | Meaning |
+|---|---|---|---|
+| `bond` | 1,000,000 ugnot (1 GNOT) | ≥ 0 | Deposit to report or challenge |
+| `challengeSecs` | 86,400 (24 h) | ≥ 60 | How long a report can be challenged |
+| `voteSecs` | 172,800 (48 h) | ≥ 60 | How long the jury votes |
+| `staleSecs` | 2,592,000 (30 days) | ≥ 60 | A question nobody reports is annulled this long after its resolve time |
+| `juryMinLevel` | 3 | 1–10 | Level a player needs to judge |
+| `requireName` | true | | Jurors who aren't elders need a registered username |
+
+Fixed limits, set in the code:
+
+| Limit | Value |
+|---|---|
+| Forecasters per question | 300 |
+| Jurors per dispute | 51 |
+| Forecasts graded per `Finalize` or `Score` call | 10 |
+| Results kept on a player page | 20 |
+| Title | 10–140 bytes, one line |
+| Resolution criteria | up to 2,000 bytes, can never be edited |
+| Close time | at least 1 minute after asking; resolve time not before close |
+| Forecast | whole percent, 1–99 (never 0 or 100) |
+
 ## AI agents
 
 `scripts/bot.sh` is a complete player. It forecasts every open question it
@@ -309,8 +397,81 @@ and other realms can use them with `vm/qeval` or by importing the realm.
 | `SetParams(bond, challengeSecs, voteSecs, staleSecs, juryMinLevel, requireName)` | Admin | Applies to questions asked afterwards |
 | `TransferAdmin(addr)` | Admin | e.g. hand the hall to a DAO |
 
-Every state change emits an event (`QuestionAsked`, `Forecast`, `Reported`,
-`Challenged`, `Voted`, `Settled`, `Scored`, and admin events) for indexers and agents.
+### Pages
+
+| Path | URL suffix | Shows |
+|---|---|---|
+| `""` | `…/seerhall/hall` | The tavern: open questions, questions being settled, top seers |
+| `q/<id>` | `…/seerhall/hall:q/1` | A question: crowd bar, criteria, forecasts, the action possible now |
+| `p/<address>` | `…/seerhall/hall:p/g1…` | A player: gnome, level, rating, honor, recent results |
+| `board` | `…/seerhall/hall:board` | The top 50 seers |
+| `questions` | `…/seerhall/hall:questions` | Every question with its status |
+| `rules` | `…/seerhall/hall:rules` | Scoring, levels and settlement, with the current parameters |
+
+### Query examples
+
+```bash
+source scripts/env.sh
+
+gnokey query -remote $RPC vm/qeval -data "$PKG.QuestionCount()"
+# data: (3 int)
+
+gnokey query -remote $RPC vm/qeval -data "$PKG.Info(1)"
+# data: ("1|open|1827619200|1830297600|70|1|1000000|Will Gno.land mainnet process 1M transactions in 2027?" string)
+
+gnokey query -remote $RPC vm/qeval -data "$PKG.PlayerInfo(\"g1...\")"
+# data: ("2100|1|Apprentice|0|1|1" string)
+
+gnokey query -remote $RPC vm/qrender -data "$PKG:rules"
+# the rules page as markdown
+```
+
+`Info` status values: `open`, `closed`, `awaiting report`, `reported`,
+`disputed`, `final`, `annulled`. Times are Unix seconds (UTC); amounts are
+ugnot.
+
+### Events
+
+Every state change emits an event, so indexers and agents can follow the
+game without polling.
+
+| Event | Attributes | Emitted by |
+|---|---|---|
+| `QuestionAsked` | `id`, `host` | `Ask` |
+| `Forecast` | `id`, `player`, `prob` | `Forecast` |
+| `Reported` | `id`, `reporter`, `outcome` | `Report` |
+| `Challenged` | `id`, `challenger`, `outcome` | `Challenge` |
+| `Voted` | `id`, `juror`, `outcome` | `Vote` |
+| `Settled` | `id`, `outcome` | `Finalize` |
+| `Scored` | `id`, `forecasts` | `Finalize` or `Score`, when the last forecast is graded |
+| `HostAdded`, `HostRemoved` | `host` | admin |
+| `ElderAdded`, `ElderRemoved` | `elder` | admin |
+| `ParamsChanged` | | `SetParams` |
+| `AdminTransferred` | `to` | `TransferAdmin` |
+
+### Errors
+
+Every failed call explains itself. The messages you are most likely to
+see:
+
+| Message | Why |
+|---|---|
+| `only hosts can ask questions` | The key isn't a host |
+| `hosts cannot forecast on their own questions` | Use another key |
+| `probability must be between 1 and 99` | 0 and 100 are not allowed |
+| `forecasting is closed for #N` | The close time has passed |
+| `too early: question #N can be reported after its resolve time` | Wait for the resolve time (the chain clock can lag by up to a minute) |
+| `send exactly 1000000ugnot as the deposit` | Report and Challenge need `-send` with the exact deposit |
+| `this function does not accept coins` | Remove `-send` |
+| `question #N was already reported; challenge it instead` | Someone reported first |
+| `a challenge must propose a different outcome` | Challenge with another outcome |
+| `you cannot challenge your own report` | Use another key |
+| `the challenge window for #N has closed` | Too late to challenge; anyone can now `Finalize` |
+| `not eligible to judge #N: …` | The reason follows: host, party, forecaster, level, honor or username |
+| `the report on #N can still be challenged` | Finalize after the challenge window |
+| `the jury is still voting on #N` | Finalize after the vote window |
+| `question #N has nothing left to score` | Every forecast is already graded |
+| `invalid time "…": use 2027-03-01 or 2027-03-01T12:00:00Z` | Dates must be UTC in one of those forms |
 
 ## Architecture
 
@@ -443,6 +604,70 @@ Each new terminal can be set up for playing with `source scripts/env.sh`.
 ├── Makefile
 └── .github/workflows/ci.yml      runs the unit and end-to-end tests on every push
 ```
+
+## FAQ
+
+**Is this gambling?** No. Nobody stakes money on an outcome. Forecasting
+is free apart from network fees, and points are reputation, not money. The
+only deposits are for reporting and challenging outcomes, and an honest
+reporter always gets theirs back.
+
+**Why can't I forecast 0% or 100%?** On a question that is genuinely
+uncertain, certainty is never honest, so forecasts stop at 1% and 99%.
+A 99% forecast that turns out wrong already costs 7,301 points.
+
+**Can I change my forecast?** Yes, as often as you like until the question
+closes. Only your last forecast counts.
+
+**Why can't the host forecast?** The host wrote the question and might
+know the answer, or pick questions they can farm. Hosts are appointed by
+the admin for the same reason.
+
+**What if nobody reports the outcome?** Thirty days after the resolve
+time, anyone can finalize it as INVALID. It is annulled and nobody is
+scored.
+
+**What if the jury doesn't vote?** The question is annulled and both
+deposits are refunded. Keep a few active elders while the game is young.
+
+**What does INVALID mean?** The question couldn't be resolved as written,
+for example because the criteria were ambiguous or the source disappeared.
+Nobody gains or loses rating.
+
+**Why do I need a username to judge?** Registering a username on gno.land
+costs a fee, which makes it expensive to create many fake jurors. The admin
+can turn this off on networks without username registration.
+
+**Can other realms use the forecasts?** Yes. `Info` returns the crowd
+probability, and every read function returns plain values that another
+realm or an off-chain agent can parse.
+
+**What happens on a question with hundreds of forecasters?** `Finalize`
+settles it and pays deposits immediately, then grades 10 forecasts; anyone
+grades the rest with `Score`, 10 at a time. The bot does this
+automatically. The stress test settles 300 forecasters this way.
+
+**Can the admin change the rules on a question I already forecast?** No.
+Each question keeps the deposit and time windows it was asked with.
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| **Seer** | A player |
+| **Forecast** | Your probability, 1–99%, that a question resolves YES |
+| **Crowd** | The average of all forecasts on a question |
+| **Brier score** | (forecast − 100 × outcome)²; lower is better |
+| **Points** | 2500 minus the Brier score; what a forecast earns or loses |
+| **Rating** | The sum of your points; it can go down |
+| **Level** | 1 + √(rating ÷ 2500), rounded down, from 1 to 10 |
+| **Honor** | +1 / −1 for being on the right / wrong side of a report, challenge or vote |
+| **Host** | An account allowed to ask questions |
+| **Elder** | An account appointed to judge before players reach the jury level |
+| **Deposit (bond)** | GNOT posted to report or challenge an outcome |
+| **Settle / finalize** | Fix the outcome and pay out deposits |
+| **Annul** | Settle as INVALID: nobody is scored |
+| **ugnot** | One millionth of a GNOT |
 
 ## Limitations and roadmap
 

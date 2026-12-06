@@ -5,6 +5,8 @@ import (
 	"strconv"
 )
 
+// assertAdmin panics unless the caller is the admin. Admin functions take
+// no coins.
 func assertAdmin(cur realm) {
 	noCoins(cur)
 	if cur.Previous().Address() != admin {
@@ -19,6 +21,8 @@ func AddHost(cur realm, addr address) {
 	chain.Emit("HostAdded", "host", addr.String())
 }
 
+// RemoveHost stops addr from asking new questions. Questions it already
+// asked are unaffected and still cannot be forecast by it.
 func RemoveHost(cur realm, addr address) {
 	assertAdmin(cur)
 	hosts.Remove(addr.String())
@@ -32,13 +36,26 @@ func AddElder(cur realm, addr address) {
 	chain.Emit("ElderAdded", "elder", addr.String())
 }
 
+// RemoveElder removes addr from the elders. It can still judge if it
+// qualifies by level.
 func RemoveElder(cur realm, addr address) {
 	assertAdmin(cur)
 	elders.Remove(addr.String())
 	chain.Emit("ElderRemoved", "elder", addr.String())
 }
 
-// SetParams changes the rules for questions asked from now on.
+// SetParams changes the rules for questions asked from now on. Questions
+// already asked keep the deposit and windows they were asked with.
+//
+//	bond           deposit to report or challenge, in ugnot (0 = none)
+//	challengeSecs  how long a report can be challenged (>= 60)
+//	voteSecs       how long the jury votes on a dispute (>= 60)
+//	staleSecs      a question nobody reports is annulled this long after
+//	               its resolve time (>= 60)
+//	juryMinLevel   level a player needs to judge (1-10)
+//	requireName    jurors who are not elders need a registered username
+//
+// The defaults are 1 GNOT, 24 hours, 48 hours, 30 days, level 3 and true.
 func SetParams(cur realm, bond, challengeSecs, voteSecs, staleSecs int64, juryMinLevel int, requireName bool) {
 	assertAdmin(cur)
 	if bond < 0 {

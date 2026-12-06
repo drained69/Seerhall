@@ -143,7 +143,17 @@ func Finalize(cur realm, id int) {
 	}
 }
 
-// judge tallies a disputed question and pays out deposits.
+// judge tallies a disputed question and pays out deposits:
+//
+//   - no votes or a tie: both deposits refunded, the question annulled;
+//   - the jury sides with one party: it gets its deposit back plus half
+//     the other's; the other half is shared by the majority jurors, and
+//     rounding dust goes to the winning party;
+//   - the jury picks the third outcome: both deposits are shared by the
+//     majority jurors (dust to the first).
+//
+// Majority jurors and the winning party gain 1 honor; minority jurors and
+// the losing party (or both parties) lose 1.
 func judge(cur realm, q *Question) {
 	var tally [4]int
 	q.votes.Iterate("", "", func(_ string, v any) bool {
@@ -241,6 +251,11 @@ func Score(cur realm, id int) {
 	scoreBatch(q)
 }
 
+// scoreBatch grades up to ScoreBatch forecasts on a settled YES/NO
+// question, in address order, resuming after q.scoreAfter. Each forecaster
+// is graded exactly once: their points are added to their rating (moving
+// them on the leaderboard) and the result is added to their history.
+// Emits Scored when the last forecast is graded.
 func scoreBatch(q *Question) {
 	if !q.needsScoring() {
 		return
@@ -270,6 +285,8 @@ func scoreBatch(q *Question) {
 	}
 }
 
+// honor adds d (+1 or -1) to a's honor: right or wrong in a report, a
+// challenge or a jury vote. Negative honor bars a player from juries.
 func honor(a address, d int64) { mustPlayer(a).Honor += d }
 
 // takeBond requires the exact deposit, attached directly by the caller's
@@ -291,6 +308,8 @@ func takeBond(cur realm, bond int64) {
 	}
 }
 
+// pay sends amt ugnot from the realm to to. Zero or negative amounts are
+// skipped.
 func pay(cur realm, to address, amt int64) {
 	if amt <= 0 {
 		return

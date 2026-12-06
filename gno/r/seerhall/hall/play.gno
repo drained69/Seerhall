@@ -83,7 +83,10 @@ func Forecast(cur realm, id int, prob int) {
 	chain.Emit("Forecast", "id", strconv.Itoa(id), "player", caller.String(), "prob", strconv.Itoa(prob))
 }
 
-func isHost(a address) bool  { return hosts.Has(a.String()) }
+// isHost reports whether a may ask questions.
+func isHost(a address) bool { return hosts.Has(a.String()) }
+
+// isElder reports whether a is an elder (may judge regardless of level).
 func isElder(a address) bool { return elders.Has(a.String()) }
 
 // noCoins rejects coins sent along with a call that does not take them,
@@ -95,6 +98,8 @@ func noCoins(cur realm) {
 	}
 }
 
+// parseTime reads an RFC 3339 time ("2027-03-01T12:00:00Z") or a date
+// ("2027-03-01", meaning midnight UTC) and returns Unix seconds.
 func parseTime(s string) int64 {
 	s = strings.TrimSpace(s)
 	if t, err := time.Parse(time.RFC3339, s); err == nil {
