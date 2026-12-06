@@ -175,10 +175,11 @@ Add `BOT_CMD='<your LLM command>'` to have a model choose probabilities
 Each question copies the rules when it is asked, so you can shorten the
 windows, ask one question, and restore the defaults. Nothing else changes.
 
-**Shorten** the challenge and vote windows to 2 minutes:
+**Shorten** the challenge and vote windows to 5 minutes (enough time to
+type a passphrase and refresh the page; 2 minutes is too tight on camera):
 
 ```bash
-gnokey maketx call -pkgpath $PKG -func SetParams -args 1000000 -args 120 -args 120 -args 2592000 -args 3 -args true "${NET[@]}" seerhall-admin
+gnokey maketx call -pkgpath $PKG -func SetParams -args 1000000 -args 300 -args 300 -args 2592000 -args 3 -args true "${NET[@]}" seerhall-admin
 ```
 
 **Ask** a question that closes in 5 minutes and resolves in 6. The `date`
@@ -211,15 +212,16 @@ page (`…/seerhall/hall:q/3`) after each step:
    ```bash
    gnokey maketx call -pkgpath $PKG -func Report -args 3 -args no -send 1000000ugnot "${NET[@]}" seerhall-admin
    ```
-3. Within 2 minutes, the player challenges:
+3. Within 5 minutes, the player challenges:
    ```bash
    gnokey maketx call -pkgpath $PKG -func Challenge -args 3 -args yes -send 1000000ugnot "${NET[@]}" seerhall-player
    ```
-4. Within 2 minutes, the elder votes (or uses the vote form on the page):
+4. Within 5 minutes of the challenge, the elder votes (or uses the vote
+   form on the page):
    ```bash
    gnokey maketx call -pkgpath $PKG -func Vote -args 3 -args yes "${NET[@]}" seerhall-elder
    ```
-5. After the vote window, anyone finalizes:
+5. Once 5 minutes have passed since the challenge, anyone finalizes:
    ```bash
    gnokey maketx call -pkgpath $PKG -func Finalize -args 3 "${NET[@]}" seerhall-player
    ```
