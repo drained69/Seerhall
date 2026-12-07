@@ -67,6 +67,6 @@ First release, deployed on the gno.land Onyx testnet.
 - **Documentation**: rules, API reference, architecture, deployment guide
   and FAQ.
 
-[Unreleased]: https://github.com/drained69/Seerhall/compare/v1.1.0...HEAD
-[1.1.0]: https://github.com/drained69/Seerhall/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/drained69/Seerhall/releases/tag/v1.0.0
+[Unreleased]: https://github.com/drained69/Seerhall/compare/c3e531d...HEAD
+[1.1.0]: https://github.com/drained69/Seerhall/compare/ae2e490...c3e531d
+[1.0.0]: https://github.com/drained69/Seerhall/tree/ae2e490
