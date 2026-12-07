@@ -1,7 +1,8 @@
 # Seerhall architecture
 
-Seerhall is two Gno packages and nothing else: no server, no indexer, no
-frontend build. This page explains how they fit together and why they are
+Seerhall is two Gno packages and nothing else on the back end: no server, no
+indexer, no database. An optional static website (`site/`) talks to the
+chain directly. This page explains how they fit together and why they are
 built the way they are.
 
 ## Packages
@@ -139,6 +140,24 @@ before any players have reached level 3.
   inject links, HTML or forms. `TestRenderEscapesQuestionText` checks this.
 - Every page does bounded work: lists stop after a fixed number of items
   and scans are capped.
+
+## The website
+
+`site/` is plain HTML, CSS and one script, with no build step, hosted on
+Vercel (`vercel.json`). It holds no state of its own:
+
+| It shows | Read with |
+|---|---|
+| Question cards, stats and the hero | `vm/qeval`: `QuestionCount()`, `Info(id)` |
+| The connected player's record and forecasts | `vm/qeval`: `PlayerInfo(addr)`, `ForecastOf(id, addr)` |
+| The top seers table | `vm/qrender` of the realm's `board` page |
+| Gnomes | a JavaScript port of `score.Gnome`, checked against the realm's SVG |
+
+Queries are JSON-RPC `abci_query` calls to the public Onyx RPC, sent as
+simple CORS requests. Forecasts are an ordinary `/vm.m_call` of
+`Forecast(id, prob)` signed in the Adena wallet, which the page first
+switches (or adds) to the Onyx network. `tests/site-check.js` runs the
+page against a real node and compares everything it shows with the realm.
 
 ## Limits
 

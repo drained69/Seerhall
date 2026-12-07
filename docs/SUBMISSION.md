@@ -6,11 +6,13 @@ Everything to paste into the DoraHacks entry, plus the demo video script.
 
 | | |
 |---|---|
-| Live app | https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall |
+| Website | https://seerhall.vercel.app |
+| Live app (gnoweb) | https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall |
 | Repository | https://github.com/drained69/Seerhall |
 | Realm | `gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall` |
 | Package | `gno.land/p/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/score` |
 | Network | Onyx testnet (`onyx-1`) |
+| Demo video | *add the link here* |
 | Live jury round | https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4 |
 
 ## Name
@@ -76,19 +78,20 @@ question that settles in minutes ([DEPLOY.md, step 8](DEPLOY.md#8-a-question-tha
 have two or three keys forecast, and run `clear` in the terminal so no
 recovery words are on screen.
 
-**0:00–0:20: The hook.** Show the tavern page.
+**0:00–0:20: The hook.** Show the website's hero at seerhall.vercel.app.
 > "Prediction markets reward whoever has the most money. Seerhall rewards
 > whoever has the best judgement. It's a forecasting game on gno.land, and
 > the best forecasters become the jury that decides what really happened."
 
-**0:20–0:50: Forecast.** Open a question. Point at the crowd bar and the
-forecast table. Enter 70 in the form and submit.
+**0:20–0:50: Forecast.** Scroll to "On the board right now", click
+*Connect wallet*, slide an open question to 70% and sign in Adena. Point at
+"Forecast saved" and your level above the board.
 > "You give a probability, not a bet, and you can update it until the
 > question closes. The crowd's number is a live public forecast that
 > anyone, including other realms, can read."
 
-**0:50–1:20: Scoring and the gnome.** Open the rules page and the points
-table, then a player page.
+**0:50–1:20: Scoring and the gnome.** Show the scoring table on the
+website and the *top seers* table, then a player page on gnoweb.
 > "Scoring uses the Brier score, which is proper: saying exactly what you
 > believe is the best strategy, and a unit test checks that for every case.
 > Points become your rating, rating becomes your level, and your gnome
