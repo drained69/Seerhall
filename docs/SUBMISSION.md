@@ -12,7 +12,7 @@ Everything to paste into the DoraHacks entry, plus the demo video script.
 | Realm | `gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall` |
 | Package | `gno.land/p/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/score` |
 | Network | Onyx testnet (`onyx-1`) |
-| Demo video | *add the link here* |
+| Demo video | https://youtu.be/63YbBjhJYlI |
 | Live jury round | https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4 |
 
 ## Name

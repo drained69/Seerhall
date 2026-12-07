@@ -16,6 +16,7 @@ decides what actually happened.
 [![Live on Onyx](https://img.shields.io/badge/live%20on-Onyx%20testnet-6b4fbb)](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall)
 
 [**Play at seerhall.vercel.app**](https://seerhall.vercel.app)
+· [**Watch the 3-minute demo**](https://youtu.be/63YbBjhJYlI)
 · [Realm on gnoweb](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall)
 · [How it works](docs/GAME.md)
 · [API](docs/API.md)
@@ -100,6 +101,7 @@ Onyx's code-approval oracle and are live.
 |---|---|
 | **App** | https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall |
 | **Website** | https://seerhall.vercel.app · [`site/`](site/): reads the live realm from the Onyx RPC and lets players forecast with the Adena wallet. Static, no backend ([hosting](docs/DEPLOY.md#10-host-the-website)) |
+| **Demo video** | https://youtu.be/63YbBjhJYlI (3 minutes) |
 | **A full jury round, played live** | [Question #4](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4): wrong report → challenge → jury vote → payouts → scoring |
 | Network | Onyx testnet, chain ID `onyx-1` |
 | RPC | `https://rpc.onyx.testnets.gno.land:443` |
