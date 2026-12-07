@@ -10,7 +10,9 @@ Everyone taking part is expected to follow the
 
 You need git, Go 1.21 or newer, a C compiler, `jq` and `python3`. The
 end-to-end test also needs bash 4.4 or newer (on macOS:
-`brew install bash`).
+`brew install bash`). For linting and the browser checks, install Node.js
+18+ and [ShellCheck](https://www.shellcheck.net), then run
+`npm ci && npx playwright install chromium`.
 
 ```bash
 git clone https://github.com/drained69/Seerhall.git seerhall
@@ -29,7 +31,8 @@ make setup
 | `gno/p/seerhall/score/` | The pure scoring package: Brier score, levels, titles, the SVG gnome |
 | `gno/r/seerhall/hall/` | The game realm. Start with the package comment in `hall.gno` |
 | `scripts/` | Setup, deployment, terminal setup and the agent bot |
-| `tests/` | Unit, end-to-end and stress tests |
+| `site/` | The static website (HTML, CSS and one script, no build step) |
+| `tests/` | Unit, end-to-end, stress and browser tests |
 | `docs/` | Rules, API, architecture and deployment guides |
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how the pieces fit
@@ -47,11 +50,13 @@ together.
 4. Run the checks:
 
    ```bash
-   make test    # lint, unit tests, Onyx import check (~1 min)
+   make lint    # ShellCheck and JavaScript syntax (seconds)
+   make test    # gno lint, unit tests, Onyx import check (~1 min)
    make e2e     # full game on a local node with Onyx's rules (~4 min)
    ```
 
-   Both must pass. For changes to scoring or settlement, also run
+   All must pass. Website changes are checked by `make e2e` when Playwright
+   is installed. For changes to scoring or settlement, also run
    `N=300 make stress`.
 5. Update the documentation if behaviour, parameters, events or error
    messages change (`docs/GAME.md`, `docs/API.md`), and add a line to

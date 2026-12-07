@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # Sets up a terminal for playing and administering Seerhall on Onyx.
 # Source it from the repository root, in bash or zsh:
 #
@@ -17,6 +18,7 @@ export PATH="$PWD/.work/bin:$PATH"
 export NS="${NS:-g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw}"
 export PKG="gno.land/r/$NS/seerhall/hall"
 export RPC="https://rpc.onyx.testnets.gno.land:443"
+# shellcheck disable=SC2034 # NET is used by the shell that sources this file
 NET=(-gas-fee 1000000ugnot -gas-wanted 50000000 -broadcast -chainid onyx-1 -remote "$RPC")
 echo "Seerhall on Onyx: $PKG"
 echo "page: https://onyx.testnets.gno.land/r/$NS/seerhall/hall"

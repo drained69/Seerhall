@@ -42,7 +42,7 @@ startnode() {
   (cd "$GNO/gno.land" && GNOROOT="$GNO" exec gnoland start --lazy --skip-genesis-sig-verification \
     --data-dir "$WORK/node" --genesis "$WORK/genesis.json" --log-level error >>"$WORK/node.log" 2>&1) &
   NODE=$!
-  pids+=($NODE)
+  pids+=("$NODE")
   for _ in $(seq 1 600); do
     gnokey query -remote "$RPC" vm/qfile -data gno.land/r/sys/users >/dev/null 2>&1 && return
     sleep 1

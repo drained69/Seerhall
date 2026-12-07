@@ -4,6 +4,7 @@
 
 ## Checklist
 
+- [ ] `make lint` passes
 - [ ] `make test` passes
 - [ ] `make e2e` passes
 - [ ] Tests added or updated for the change

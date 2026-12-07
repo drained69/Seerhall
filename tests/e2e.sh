@@ -53,7 +53,7 @@ startnode() {
   (cd "$GNO/gno.land" && GNOROOT="$GNO" exec gnoland start --lazy --skip-genesis-sig-verification \
     --data-dir "$WORK/node" --genesis "$WORK/genesis.json" --log-level error >>"$WORK/node.log" 2>&1) &
   NODE=$!
-  pids+=($NODE)
+  pids+=("$NODE")
   for _ in $(seq 1 600); do
     gnokey query -remote "$RPC" vm/qfile -data gno.land/r/sys/users >/dev/null 2>&1 && return
     sleep 1
@@ -258,7 +258,7 @@ render "p/${A[alice]}" | grep -q "data:image/svg+xml;base64," && ok "alice's pag
 
 step "gnoweb in a browser"
 browser ""
-[ -z "$HAVE_BROWSER" ] || ok "pages render in gnoweb (screenshots in ${SHOTS#$ROOT/})"
+[ -z "$HAVE_BROWSER" ] || ok "pages render in gnoweb (screenshots in ${SHOTS#"$ROOT"/})"
 
 step "Landing site (site/) against this node"
 if [ -n "$HAVE_BROWSER" ]; then

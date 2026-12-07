@@ -2,7 +2,7 @@
 # so you can also run the scripts directly.
 SHELL := /bin/bash
 
-.PHONY: help setup test e2e stress deploy bot clean
+.PHONY: help setup lint test e2e stress deploy bot clean
 
 help: ## list the targets
 	@grep -E '^[a-z0-9]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  make %-8s %s\n", $$1, $$2}'
@@ -10,7 +10,11 @@ help: ## list the targets
 setup: ## build gno, gnokey, gnoland, gnoweb and gpao at Onyx's commit into .work/
 	scripts/setup.sh
 
-test: ## lint, unit tests, and check every import exists on Onyx
+lint: ## shellcheck the scripts and syntax-check the JavaScript
+	shellcheck -x -S warning scripts/*.sh tests/*.sh gno/sync.sh
+	npm run -s lint
+
+test: ## gno lint, unit tests, and check every import exists on Onyx
 	tests/unit.sh
 
 e2e: ## play a full game on a local node with Onyx's rules (about 4 minutes)

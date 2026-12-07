@@ -6,6 +6,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-07
+
 ### Added
 
 - **Website** (`site/`): a static site that reads questions and stats live
@@ -20,6 +22,21 @@ project uses [Semantic Versioning](https://semver.org/).
 - `tests/site-check.js`, run by `make e2e`: checks every number, question
   and gnome on the site against a real node, and signs a forecast through
   the page.
+- `make lint`: ShellCheck on every script and a syntax check of the
+  JavaScript, run in CI as its own job.
+- `package.json` pinning Playwright, so CI runs the browser checks.
+
+### Changed
+
+- CI installs Playwright and Chromium, so `make e2e` in CI now includes the
+  gnoweb and website browser checks (48 end-to-end checks), and uploads the
+  screenshots. CI runs on pushes to `main`, pull requests and on demand.
+- The README's getting-started guide leads with the website.
+
+### Fixed
+
+- ShellCheck warnings in the test scripts (unquoted array element, pattern
+  in a parameter expansion) and in `scripts/env.sh`.
 
 ## [1.0.0] - 2026-12-06
 
@@ -50,4 +67,6 @@ First release, deployed on the gno.land Onyx testnet.
 - **Documentation**: rules, API reference, architecture, deployment guide
   and FAQ.
 
-[1.0.0]: https://github.com/drained69/Seerhall/commits/main
+[Unreleased]: https://github.com/drained69/Seerhall/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/drained69/Seerhall/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/drained69/Seerhall/releases/tag/v1.0.0

@@ -1,0 +1,21 @@
+{
+  "name": "seerhall",
+  "version": "1.1.0",
+  "private": true,
+  "description": "A forecasting game on gno.land where the best forecasters become the jury.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/drained69/Seerhall.git"
+  },
+  "homepage": "https://seerhall.vercel.app",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "lint": "node --check site/app.js && node --check tests/site-check.js && node --check tests/browser-check.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

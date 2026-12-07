@@ -157,27 +157,39 @@ The full rules, every parameter and a worked example with payouts are in
 
 ### Play in the browser
 
-1. Open the [tavern](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall).
-   Browsing needs no wallet.
-2. Install a gno.land wallet such as [Adena](https://adena.app) and get
-   free testnet GNOT from the Onyx faucet (linked in the site's footer).
-3. Open a question, enter your probability in the form and sign with your
-   wallet.
+1. Install the [Adena](https://adena.app) wallet and get free testnet GNOT
+   from the [faucet](https://faucet.gno.land) (choose Onyx).
+2. Open [seerhall.vercel.app](https://seerhall.vercel.app) and click
+   **Connect wallet**. The site adds and switches to the Onyx network for you.
+3. Slide an open question to your probability and sign.
+
+Browsing needs no wallet. The same game is also playable entirely in gnoweb,
+in the [tavern](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall).
 
 ### Run it locally
 
 **Prerequisites:** git, Go 1.21+ (it fetches the Go version gno needs), a C
 compiler, `jq` and `python3`. The end-to-end test needs bash 4.4+ (on
-macOS: `brew install bash`); Chromium with Playwright is optional and
-enables the browser checks.
+macOS: `brew install bash`). For the browser checks and `make lint`, also
+Node.js 18+ and [ShellCheck](https://www.shellcheck.net).
 
 ```bash
 git clone https://github.com/drained69/Seerhall.git seerhall
 cd seerhall
 make setup    # build gno, gnokey, gnoland, gnoweb and gpao at Onyx's commit
-make test     # lint and unit tests
+make test     # gno lint and unit tests
 make e2e      # a full game on a local node with Onyx's rules
 ```
+
+To include the browser checks in `make e2e`, install Playwright first:
+
+```bash
+npm ci
+npx playwright install chromium
+```
+
+To preview the website against the live chain, serve `site/` with any
+static server, for example `npx serve site`.
 
 ### Deploy your own
 
@@ -234,7 +246,6 @@ Every function, page, event and error message is documented in
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Packages, state, money flow, batched scoring, rendering, design decisions |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | Deploying and running a hall on Onyx, costs, troubleshooting |
 | [docs/FAQ.md](docs/FAQ.md) | Common questions and a glossary |
-| [docs/SUBMISSION.md](docs/SUBMISSION.md) | Hackathon description and demo video script |
 
 ## Project structure
 
@@ -261,7 +272,9 @@ Every function, page, event and error message is documented in
 ├── site/                      static website: live board from the Onyx RPC, forecasting with Adena
 ├── docs/                      documentation and screenshots
 ├── .github/                   CI workflow, issue and pull request templates
-├── Makefile                   setup, test, e2e, stress, deploy, bot
+├── Makefile                   setup, lint, test, e2e, stress, deploy, bot
+├── package.json               Playwright, for the browser checks
+├── vercel.json                website hosting: serves site/ with security headers
 └── LICENSE
 ```
 
@@ -271,11 +284,13 @@ All tests run against gnolang/gno at **Onyx's exact commit**.
 
 | Command | Covers | Time |
 |---|---|---|
+| `make lint` | ShellCheck on every script, syntax check of the JavaScript | seconds |
 | `make test` | `gno lint`, 21 unit tests, every import checked against Onyx's genesis | ~1 min |
 | `make e2e` | A local node configured like Onyx, including its real code-approval oracle; a full game with 10 keys; 48 checks, including every balance to the ugnot, the gnoweb pages in a headless browser, and a forecast signed through the website | ~4 min |
 | `N=300 make stress` | 300 forecasters on one question, settled and scored | several minutes |
 
-CI runs the unit and end-to-end tests on every push.
+CI runs the lint, unit and end-to-end tests (with the browser checks) on
+every push to `main` and every pull request.
 
 Results with 300 forecasters on one question:
 

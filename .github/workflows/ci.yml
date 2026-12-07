@@ -2,13 +2,36 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  lint:
+    name: Lint scripts and JavaScript
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Lint
+        run: make lint
+
   test:
     name: Unit tests and end-to-end game
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -17,11 +40,31 @@ jobs:
           go-version: "1.25.x"
           cache: false
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
       - name: Build the gno toolchain at Onyx's commit
         run: scripts/setup.sh
 
-      - name: Lint, unit tests, Onyx imports
+      - name: Gno lint, unit tests, Onyx imports
         run: tests/unit.sh
 
-      - name: End-to-end game on a local node with Onyx's rules
-        run: tests/e2e.sh
+      - name: End-to-end game on a local node with Onyx's rules, with browser checks
+        env:
+          SHOTS: ${{ github.workspace }}/.work/shots
+        run: mkdir -p "$SHOTS" && tests/e2e.sh
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: .work/shots/
+          if-no-files-found: ignore
