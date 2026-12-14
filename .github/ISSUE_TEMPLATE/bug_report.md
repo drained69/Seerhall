@@ -27,6 +27,6 @@ Never paste a mnemonic, password or private key.
 
 ## Environment
 
-- Network: <!-- Onyx (onyx-1) or local -->
+- Network: <!-- mainnet (gnoland-1), Onyx (onyx-1) or local -->
 - Question id, if any:
 - OS and shell:

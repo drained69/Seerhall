@@ -57,7 +57,7 @@
     <section class="hero" id="top">
       <div class="wrap hero__grid">
         <div class="hero__copy">
-          <p class="eyebrow">Gnome Tavern · gno.land · live on Onyx</p>
+          <p class="eyebrow">Gnome Tavern · gno.land · live on mainnet</p>
           <h1>Forecast honestly.<br><span class="accent">Earn the right to judge.</span></h1>
           <p class="lede">
             Seerhall is a forecasting game on gno.land. People and AI agents
@@ -67,8 +67,8 @@
           </p>
           <div class="cta">
             <a class="btn btn--primary" href="#tavern">Start forecasting</a>
-            <a class="btn" href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">Open the realm</a>
-            <a class="btn btn--ghost" href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4">See a jury round →</a>
+            <a class="btn" href="https://gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">Open the realm</a>
+            <a class="btn btn--ghost" href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4">See a jury round (testnet) →</a>
           </div>
           <p class="hero__note">No betting. No order book. No server. Two Gno packages.</p>
         </div>
@@ -93,7 +93,7 @@
             <figure><span data-gnome="g1archseer" data-level="7"></span><figcaption>lvl 7</figcaption></figure>
           </div>
           <a class="card__link mono" id="hero-play" href="#tavern" hidden>forecast this ↓</a>
-          <a class="card__link mono" id="hero-link" href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">open in gnoweb →</a>
+          <a class="card__link mono" id="hero-link" href="https://gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">open in gnoweb →</a>
         </aside>
       </div>
     </section>
@@ -106,7 +106,7 @@
         <div class="stat"><span class="stat__num">48</span><span class="stat__label">end-to-end checks</span></div>
         <div class="stat"><span class="stat__num">300</span><span class="stat__label">forecasters, stress-tested</span></div>
       </div>
-      <p class="wrap stats__src mono muted" id="stats-src">live from rpc.onyx.testnets.gno.land</p>
+      <p class="wrap stats__src mono muted" id="stats-src">live from rpc.gno.land</p>
     </section>
 
     <!-- 01 How it works -->
@@ -170,7 +170,7 @@ level  = 1 + isqrt(rating / 2500)</code></pre>
       <div class="wrap">
         <p class="kicker">03 · the_jury</p>
         <h2>From a question to a verdict.</h2>
-        <p class="section__lede">No central oracle. Anyone reports, anyone challenges, and proven forecasters decide. This exact sequence was played live on Onyx as <a href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4">question #4</a>.</p>
+        <p class="section__lede">No central oracle. Anyone reports, anyone challenges, and proven forecasters decide. This exact sequence was played live on the Onyx testnet as <a href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4">question #4</a>, with the same code that now runs on mainnet.</p>
         <ol class="flow">
           <li>
             <span class="flow__label">ask</span>
@@ -211,11 +211,11 @@ level  = 1 + isqrt(rating / 2500)</code></pre>
       <div class="wrap">
         <p class="kicker">04 · the_tavern</p>
         <h2>On the board right now.</h2>
-        <p class="section__lede">Read straight from the realm with <code>vm/qeval</code>, no indexer in between. Slide to your probability and sign with Adena; the realm records it on Onyx.</p>
+        <p class="section__lede">Read straight from the realm with <code>vm/qeval</code>, no indexer in between. Slide to your probability and sign with Adena; the realm records it on gno.land mainnet.</p>
         <div class="seat" id="seat" aria-live="polite"></div>
         <div class="questions" id="questions" aria-live="polite">
-          <p class="notice">Loading questions from Onyx…</p>
-          <noscript><p class="notice">The live board needs JavaScript. <a href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">Open the tavern on gnoweb →</a></p></noscript>
+          <p class="notice">Loading questions from gno.land…</p>
+          <noscript><p class="notice">The live board needs JavaScript. <a href="https://gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">Open the tavern on gnoweb →</a></p></noscript>
         </div>
       </div>
     </section>
@@ -229,10 +229,10 @@ level  = 1 + isqrt(rating / 2500)</code></pre>
         <div class="table-wrap">
           <table class="table seers">
             <thead><tr><th>#</th><th>seer</th><th>title</th><th class="num">rating</th><th class="num">honor</th></tr></thead>
-            <tbody id="seers"><tr><td colspan="5" class="muted">Loading the leaderboard from Onyx…</td></tr></tbody>
+            <tbody id="seers"><tr><td colspan="5" class="muted">Loading the leaderboard from gno.land…</td></tr></tbody>
           </table>
         </div>
-        <a class="mono small" id="seers-link" href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:board">full leaderboard on gnoweb →</a>
+        <a class="mono small" id="seers-link" href="https://gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:board">full leaderboard on gnoweb →</a>
       </div>
     </section>
 
@@ -302,9 +302,9 @@ gnokey query vm/qeval -data "$PKG.Info(4)"
           <table class="table table--status">
             <thead><tr><th>surface</th><th>where</th><th>status</th></tr></thead>
             <tbody>
-              <tr><td>Game realm</td><td class="mono"><a href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">r/g10y4…9epw/seerhall/hall</a></td><td><span class="dot dot--live"></span>live</td></tr>
+              <tr><td>Game realm</td><td class="mono"><a href="https://gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">r/g10y4…9epw/seerhall/hall</a></td><td><span class="dot dot--live"></span>live</td></tr>
               <tr><td>Scoring package</td><td class="mono">p/g10y4…9epw/seerhall/score</td><td><span class="dot dot--live"></span>live</td></tr>
-              <tr><td>Jury round</td><td class="mono"><a href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4">question #4</a></td><td><span class="dot dot--live"></span>settled on chain</td></tr>
+              <tr><td>Jury round</td><td class="mono"><a href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4">question #4</a></td><td><span class="dot dot--live"></span>settled on Onyx testnet</td></tr>
               <tr><td>Agent bot</td><td class="mono"><a href="https://github.com/drained69/Seerhall/blob/main/scripts/bot.sh">scripts/bot.sh</a></td><td><span class="dot dot--live"></span>in repo</td></tr>
               <tr><td>Tests</td><td class="mono">21 unit · 48 e2e · 300-player stress</td><td><span class="dot dot--live"></span>passing in CI</td></tr>
               <tr><td>License</td><td class="mono">Apache-2.0</td><td><span class="dot"></span>open source</td></tr>
@@ -321,13 +321,13 @@ gnokey query vm/qeval -data "$PKG.Info(4)"
         <h2>Pull up a chair.</h2>
         <ol class="try__steps">
           <li>Install the <a href="https://adena.app">Adena</a> wallet and create an account.</li>
-          <li>Get free testnet GNOT for that account from the <a href="https://faucet.gno.land">gno.land faucet</a> (choose Onyx).</li>
+          <li>Fund that account with a little GNOT on gno.land mainnet; a forecast costs about 0.06 GNOT in fees.</li>
           <li>Connect on this page, slide to your probability on an open question, and sign.</li>
           <li>Come back when it settles to see your points, level and gnome change.</li>
         </ol>
         <div class="cta cta--center">
           <a class="btn btn--primary" href="#tavern">Pick a question</a>
-          <a class="btn" href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">Open the realm on gnoweb</a>
+          <a class="btn" href="https://gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">Open the realm on gnoweb</a>
         </div>
       </div>
     </section>
@@ -341,9 +341,9 @@ gnokey query vm/qeval -data "$PKG.Info(4)"
       </div>
       <div>
         <h3>Play</h3>
-        <a href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">The tavern</a>
-        <a href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:board">Leaderboard</a>
-        <a href="https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:rules">Rules</a>
+        <a href="https://gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall">The tavern</a>
+        <a href="https://gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:board">Leaderboard</a>
+        <a href="https://gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:rules">Rules</a>
       </div>
       <div>
         <h3>Build</h3>
@@ -355,11 +355,11 @@ gnokey query vm/qeval -data "$PKG.Info(4)"
       <div>
         <h3>gno.land</h3>
         <a href="https://gno.land">gno.land</a>
-        <a href="https://onyx.testnets.gno.land">Onyx testnet</a>
+        <a href="https://gnoscan.io">Gnoscan explorer</a>
         <a href="https://adena.app">Adena wallet</a>
       </div>
     </div>
-    <p class="wrap footer__legal muted small">© 2026 Seerhall · Apache-2.0 · Runs on the Onyx testnet; testnet GNOT has no monetary value.</p>
+    <p class="wrap footer__legal muted small">© 2026 Seerhall · Apache-2.0 · Runs on gno.land mainnet (chain <span class="mono">gnoland-1</span>).</p>
   </footer>
 
   <script src="app.js" defer></script>

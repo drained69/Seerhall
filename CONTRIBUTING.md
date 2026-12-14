@@ -20,8 +20,8 @@ cd seerhall
 make setup
 ```
 
-`make setup` clones gnolang/gno at the exact commit the Onyx testnet runs
-(`gno/ONYX_COMMIT`) and builds `gno`, `gnokey`, `gnoland`, `gnoweb` and
+`make setup` clones gnolang/gno at the exact commit gno.land mainnet and
+the Onyx testnet run (`gno/GNO_COMMIT`) and builds `gno`, `gnokey`, `gnoland`, `gnoweb` and
 `gpao` into `.work/`. Nothing is installed globally.
 
 ## Where things are
@@ -51,8 +51,8 @@ together.
 
    ```bash
    make lint    # ShellCheck and JavaScript syntax (seconds)
-   make test    # gno lint, unit tests, Onyx import check (~1 min)
-   make e2e     # full game on a local node with Onyx's rules (~4 min)
+   make test    # gno lint, unit tests, import check (~1 min)
+   make e2e     # full game on a local node with mainnet's rules (~4 min)
    ```
 
    All must pass. Website changes are checked by `make e2e` when Playwright
@@ -65,8 +65,9 @@ together.
 
 ## Rules for realm code
 
-- **Only import packages that exist on Onyx.** `make test` checks every
-  import against `gno/onyx-packages.txt`.
+- **Only import packages that exist on chain.** `make test` checks every
+  import against `gno/onyx-packages.txt`, and `scripts/deploy.sh` checks
+  them on the target network.
 - **Bound every loop.** No transaction or page may do work that grows
   without limit with the number of questions, players or forecasts.
 - **Never trust user text in pages.** Pass titles and criteria through the

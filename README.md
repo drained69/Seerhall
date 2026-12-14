@@ -13,17 +13,17 @@ decides what actually happened.
 [![CI](https://github.com/drained69/Seerhall/actions/workflows/ci.yml/badge.svg)](https://github.com/drained69/Seerhall/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Built with Gno](https://img.shields.io/badge/built%20with-Gno-1a1a1a)](https://gno.land)
-[![Live on Onyx](https://img.shields.io/badge/live%20on-Onyx%20testnet-6b4fbb)](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall)
+[![Live on gno.land mainnet](https://img.shields.io/badge/live%20on-gno.land%20mainnet-6b4fbb)](https://gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall)
 
 [**Play at seerhall.vercel.app**](https://seerhall.vercel.app)
 · [**Watch the 3-minute demo**](https://youtu.be/63YbBjhJYlI)
-· [Realm on gnoweb](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall)
+· [Realm on gnoweb](https://gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall)
 · [How it works](docs/GAME.md)
 · [API](docs/API.md)
 · [Architecture](docs/ARCHITECTURE.md)
 · [Deploy your own](docs/DEPLOY.md)
 
-<img src="docs/screens/website.png" alt="The Seerhall website, showing the live question board from Onyx" width="820">
+<img src="docs/screens/website.png" alt="The Seerhall website, showing the live question board from gno.land" width="820">
 
 </div>
 
@@ -94,20 +94,22 @@ no off-chain component.
 
 ## Live deployment
 
-Seerhall is deployed on the gno.land **Onyx** testnet. Both packages passed
-Onyx's code-approval oracle and are live.
+Seerhall is deployed on **gno.land mainnet** (`gnoland-1`), from the same
+key that first deployed it on the Onyx testnet. Both packages passed the
+network's code-approval oracle and are live.
 
 | | |
 |---|---|
-| **App** | https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall |
-| **Website** | https://seerhall.vercel.app · [`site/`](site/): reads the live realm from the Onyx RPC and lets players forecast with the Adena wallet. Static, no backend ([hosting](docs/DEPLOY.md#10-host-the-website)) |
+| **App** | https://gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall |
+| **Website** | https://seerhall.vercel.app · [`site/`](site/): reads the live realm from the mainnet RPC and lets players forecast with the Adena wallet. Static, no backend ([hosting](docs/DEPLOY.md#10-host-the-website)) |
 | **Demo video** | https://youtu.be/63YbBjhJYlI (3 minutes) |
-| **A full jury round, played live** | [Question #4](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4): wrong report → challenge → jury vote → payouts → scoring |
-| Network | Onyx testnet, chain ID `onyx-1` |
-| RPC | `https://rpc.onyx.testnets.gno.land:443` |
+| **A full jury round, played live on Onyx** | [Question #4](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4): wrong report → challenge → jury vote → payouts → scoring |
+| Network | gno.land mainnet, chain ID `gnoland-1` |
+| RPC | `https://rpc.gno.land:443` |
 | Realm | `gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall` |
 | Package | `gno.land/p/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/score` |
-| Toolchain | gnolang/gno at Onyx's exact commit, `296f29ac3` (v1.8.1-rc.1) |
+| Toolchain | gnolang/gno v1.8.1, `296f29ac3`: the exact release mainnet and Onyx run |
+| Testnet | The same packages are also live on Onyx (`onyx-1`) at the same paths, on [onyx.testnets.gno.land](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall) |
 
 ## How it works
 
@@ -157,14 +159,14 @@ The full rules, every parameter and a worked example with payouts are in
 
 ### Play in the browser
 
-1. Install the [Adena](https://adena.app) wallet and get free testnet GNOT
-   from the [faucet](https://faucet.gno.land) (choose Onyx).
+1. Install the [Adena](https://adena.app) wallet and fund it with a little
+   GNOT on gno.land mainnet (a forecast costs about 0.06 GNOT in fees).
 2. Open [seerhall.vercel.app](https://seerhall.vercel.app) and click
-   **Connect wallet**. The site adds and switches to the Onyx network for you.
+   **Connect wallet**. The site adds and switches to gno.land mainnet for you.
 3. Slide an open question to your probability and sign.
 
 Browsing needs no wallet. The same game is also playable entirely in gnoweb,
-in the [tavern](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall).
+in the [tavern](https://gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall).
 
 ### Run it locally
 
@@ -176,9 +178,9 @@ Node.js 18+ and [ShellCheck](https://www.shellcheck.net).
 ```bash
 git clone https://github.com/drained69/Seerhall.git seerhall
 cd seerhall
-make setup    # build gno, gnokey, gnoland, gnoweb and gpao at Onyx's commit
+make setup    # build gno, gnokey, gnoland, gnoweb and gpao at mainnet's commit
 make test     # gno lint and unit tests
-make e2e      # a full game on a local node with Onyx's rules
+make e2e      # a full game on a local node with mainnet's rules
 ```
 
 To include the browser checks in `make e2e`, install Playwright first:
@@ -204,15 +206,19 @@ minutes, is in **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 ## Usage
 
 **In a browser.** Open the website (or the realm in gnoweb), install the
-[Adena](https://adena.app) wallet, get testnet GNOT from the Onyx faucet,
+[Adena](https://adena.app) wallet, fund it with a little GNOT on mainnet,
 and forecast on any open question: slide to your probability and sign.
-The site switches Adena to Onyx for you and shows your level and gnome.
+The site switches Adena to gno.land mainnet for you and shows your level
+and gnome.
 
 **From the command line.** Set up a terminal (works in bash and zsh):
 
 ```bash
 source scripts/env.sh
 ```
+
+It targets mainnet; use `NETWORK=onyx source scripts/env.sh` for the Onyx
+testnet.
 
 Play from the command line:
 
@@ -244,7 +250,7 @@ Every function, page, event and error message is documented in
 | [docs/GAME.md](docs/GAME.md) | Roles, question lifecycle, scoring and levels, deposits and the jury, a worked example, parameters and limits |
 | [docs/API.md](docs/API.md) | Functions, pages, query examples, events, error messages, the agent bot |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Packages, state, money flow, batched scoring, rendering, design decisions |
-| [docs/DEPLOY.md](docs/DEPLOY.md) | Deploying and running a hall on Onyx, costs, troubleshooting |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | Deploying and running a hall on mainnet (or Onyx), costs, troubleshooting |
 | [docs/FAQ.md](docs/FAQ.md) | Common questions and a glossary |
 
 ## Project structure
@@ -254,22 +260,22 @@ Every function, page, event and error message is documented in
 ├── gno/
 │   ├── p/seerhall/score/      scoring, levels, titles and the SVG gnome (pure package)
 │   ├── r/seerhall/hall/       the game realm: state, rules, deposits, jury, UI, API
-│   ├── ONYX_COMMIT            the gnolang/gno commit Onyx runs
+│   ├── GNO_COMMIT             the gnolang/gno commit mainnet and Onyx run (v1.8.1)
 │   ├── onyx-packages.txt      packages available on Onyx (imports are checked against it)
 │   └── sync.sh                copies the packages into a gno checkout for testing
 ├── scripts/
-│   ├── setup.sh               builds the toolchain at Onyx's commit into .work/
+│   ├── setup.sh               builds the toolchain at mainnet's commit into .work/
 │   ├── deploy.sh              deploys both packages and waits for approval
 │   ├── env.sh                 sets up a terminal: PATH, PKG, NET
 │   └── bot.sh                 the agent player
 ├── tests/
 │   ├── unit.sh                lint, unit tests, import check
-│   ├── e2e.sh                 full game on a local node with Onyx's rules
+│   ├── e2e.sh                 full game on a local node with mainnet's rules
 │   ├── stress.sh              N forecasters on one question
 │   ├── browser-check.js       checks the gnoweb pages in headless Chromium
 │   ├── site-check.js          checks the website against a real node, including a wallet forecast
 │   └── tty-deploy.py          runs deploy.sh in a terminal, as a person would
-├── site/                      static website: live board from the Onyx RPC, forecasting with Adena
+├── site/                      static website: live board from the mainnet RPC, forecasting with Adena
 ├── docs/                      documentation and screenshots
 ├── .github/                   CI workflow, issue and pull request templates
 ├── Makefile                   setup, lint, test, e2e, stress, deploy, bot
@@ -280,13 +286,13 @@ Every function, page, event and error message is documented in
 
 ## Testing
 
-All tests run against gnolang/gno at **Onyx's exact commit**.
+All tests run against gnolang/gno at **mainnet's exact commit** (v1.8.1).
 
 | Command | Covers | Time |
 |---|---|---|
 | `make lint` | ShellCheck on every script, syntax check of the JavaScript | seconds |
 | `make test` | `gno lint`, 21 unit tests, every import checked against Onyx's genesis | ~1 min |
-| `make e2e` | A local node configured like Onyx, including its real code-approval oracle; a full game with 10 keys; 48 checks, including every balance to the ugnot, the gnoweb pages in a headless browser, and a forecast signed through the website | ~4 min |
+| `make e2e` | A local node configured like mainnet, including its real code-approval oracle; a full game with 10 keys; 48 checks, including every balance to the ugnot, the gnoweb pages in a headless browser, and a forecast signed through the website | ~4 min |
 | `N=300 make stress` | 300 forecasters on one question, settled and scored | several minutes |
 
 CI runs the lint, unit and end-to-end tests (with the browser checks) on
@@ -346,4 +352,5 @@ Seerhall is licensed under the [Apache License 2.0](LICENSE).
 ## Acknowledgements
 
 Built for the **Gnome Tavern** hackathon on [gno.land](https://gno.land),
-using the Gno language, gnoweb and the Onyx testnet.
+using the Gno language and gnoweb, tested on the Onyx testnet and live on
+gno.land mainnet.

@@ -50,13 +50,13 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium
 
-      - name: Build the gno toolchain at Onyx's commit
+      - name: Build the gno toolchain at mainnet's commit
         run: scripts/setup.sh
 
-      - name: Gno lint, unit tests, Onyx imports
+      - name: Gno lint, unit tests, import check
         run: tests/unit.sh
 
-      - name: End-to-end game on a local node with Onyx's rules, with browser checks
+      - name: End-to-end game on a local node with mainnet's rules, with browser checks
         env:
           SHOTS: ${{ github.workspace }}/.work/shots
         run: mkdir -p "$SHOTS" && tests/e2e.sh

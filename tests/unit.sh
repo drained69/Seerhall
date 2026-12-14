@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs Seerhall's Gno unit tests and lint against gnolang/gno at the Onyx
-# commit, and checks every import exists on Onyx.
+# Runs Seerhall's Gno unit tests and lint against gnolang/gno at the commit
+# mainnet and Onyx run, and checks every import against Onyx's genesis
+# package list (scripts/deploy.sh re-checks them on the target chain).
 #   tests/unit.sh [path/to/gno]   (default .work/gno from scripts/setup.sh)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -8,7 +9,7 @@ GNO="$(cd "${1:-$ROOT/.work/gno}" && pwd)"
 GNOBIN="${GNOBIN:-$ROOT/.work/bin/gno}"
 [ -x "$GNOBIN" ] || GNOBIN="go run $GNO/gnovm/cmd/gno"
 
-echo "== imports must exist on Onyx (gno/onyx-packages.txt)"
+echo "== imports must exist on chain (gno/onyx-packages.txt)"
 bad=0
 # import lines only: `"pkg"` or `name "pkg"` alone on a line, or `import "pkg"`
 for imp in $(grep -rhE '^[[:space:]]*(import[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*[[:space:]]+)?"gno\.land/[^"]+"[[:space:]]*$' "$ROOT/gno" --include='*.gno' |

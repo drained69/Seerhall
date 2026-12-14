@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Seerhall at its limits on a local node at Onyx's commit: N forecasters on
+# Seerhall at its limits on a local node at mainnet's commit: N forecasters on
 # one question (default 100; the realm allows 300), then report and
 # finalize. Prints the gas of each step and checks that the pages still
 # render. Use it to make sure settlement fits in a block on a live chain.

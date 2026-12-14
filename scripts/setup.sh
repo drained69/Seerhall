@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Clones gnolang/gno at the commit the Onyx testnet runs (gno/ONYX_COMMIT)
+# Clones gnolang/gno at the commit gno.land mainnet and the Onyx testnet run
+# (gno/GNO_COMMIT, v1.8.1)
 # into .work/gno and builds gno, gnoland, gnokey, gnoweb and gpao into
 # .work/bin. Needs Go 1.25.9 or newer (or Go 1.21+, which fetches it) and a C
 # compiler (gnoland and gpao use cgo).
 #   scripts/setup.sh
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-COMMIT="$(cat "$ROOT/gno/ONYX_COMMIT")"
+COMMIT="$(cat "$ROOT/gno/GNO_COMMIT")"
 GNO="$ROOT/.work/gno"
 BIN="$ROOT/.work/bin"
 if [ ! -d "$GNO/.git" ]; then
@@ -17,7 +18,7 @@ git -C "$GNO" fetch -q --depth 1 origin "$COMMIT" 2>/dev/null || true
 git -C "$GNO" checkout -q --force "$COMMIT"
 git -C "$GNO" clean -fdq examples
 mkdir -p "$BIN"
-echo "== building gno tools at ${COMMIT:0:9} (Onyx v1.8.1-rc.1)"
+echo "== building gno tools at ${COMMIT:0:9} (v1.8.1, as on mainnet and Onyx)"
 # gnoland and gpao use a C database library whose compiler warnings are
 # noise; the build log is kept in .work/build.log and shown on failure.
 build() { # <dir> <package> <binary>

@@ -171,13 +171,17 @@ page against a real node and compares everything it shows with the realm.
 | Resolution criteria | ≤ 2000 bytes | Bounds storage |
 | Any time window | ≥ 60 seconds | Prevents unusable questions |
 
-## Onyx compatibility
+## Network compatibility
 
-- Built and tested at Onyx's exact gnolang/gno commit (`gno/ONYX_COMMIT`).
+Seerhall runs on gno.land mainnet (`gnoland-1`) and was first deployed on
+the Onyx testnet (`onyx-1`). Both run gnolang/gno v1.8.1.
+
+- Built and tested at that exact gnolang/gno commit (`gno/GNO_COMMIT`).
 - Imports only packages in Onyx's genesis (`gno/onyx-packages.txt`), which
-  `tests/unit.sh` enforces.
-- Onyx stores new code inert until its approval oracle (gpao) type-checks
-  and enables it. `scripts/deploy.sh` waits for that; `tests/e2e.sh` runs
+  `tests/unit.sh` enforces; `scripts/deploy.sh` checks each one is live on
+  the target chain before deploying. All four are on mainnet.
+- Both networks store new code inert until the approval oracle (gpao)
+  type-checks and enables it. `scripts/deploy.sh` waits for that; `tests/e2e.sh` runs
   the real gpao against a local node to rehearse it. Enabling used about
   9M gas for `score` and 24M for `hall`, against gpao's 100M budget.
 

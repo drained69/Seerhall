@@ -1,8 +1,8 @@
-// Seerhall website: reads the live realm on Onyx, draws the gnomes, and lets
+// Seerhall website: reads the live realm on gno.land mainnet, draws the gnomes, and lets
 // players forecast from the page with the Adena wallet.
 //
 // Everything shown comes from read-only `vm/qeval` queries against the public
-// Onyx RPC; there is no backend. Forecasts are ordinary `Forecast(id, prob)`
+// gno.land mainnet RPC; there is no backend. Forecasts are ordinary `Forecast(id, prob)`
 // calls signed in the player's wallet. If the RPC can't be reached, the page
 // says so and links to the realm instead of showing made-up numbers.
 //
@@ -13,14 +13,14 @@
 
   const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
   const params = LOCAL ? new URLSearchParams(location.search) : new URLSearchParams();
-  const RPC = params.get("rpc") || "https://rpc.onyx.testnets.gno.land:443";
+  const RPC = params.get("rpc") || "https://rpc.gno.land:443";
   const PKG = params.get("pkg") || "gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall";
-  const CHAIN = params.get("chain") || "onyx-1";
-  const WEB = "https://onyx.testnets.gno.land/" + PKG.replace(/^gno\.land\//, "");
+  const CHAIN = params.get("chain") || "gnoland-1";
+  const WEB = "https://gno.land/" + PKG.replace(/^gno\.land\//, "");
   const MAX_QUESTIONS = 24; // newest questions read for the board and stats
   // A forecast uses about 8M gas; the minimum price is 1 ugnot per 1000 gas.
   const GAS_WANTED = 30000000;
-  const GAS_FEE = 300000; // ugnot (0.3 GNOT)
+  const GAS_FEE = 60000; // ugnot (0.06 GNOT): twice the minimum for 30M gas
 
   // ---------- gnomes (a port of score/gnome.gno) ----------
 
@@ -350,12 +350,12 @@
     const status = $("hero-status");
     status.textContent = "offline";
     status.className = "tag";
-    $("hero-title").textContent = "Couldn't reach the Onyx RPC from this browser.";
+    $("hero-title").textContent = "Couldn't reach the gno.land RPC from this browser.";
     $("hero-seers").textContent = "open the realm directly";
     $("hero-link").href = WEB;
     $("stat-questions").textContent = "–";
     $("stat-forecasts").textContent = "–";
-    $("stats-src").textContent = "Onyx RPC unreachable right now; numbers appear when it responds.";
+    $("stats-src").textContent = "gno.land RPC unreachable right now; numbers appear when it responds.";
 
     const box = $("questions");
     box.replaceChildren();
@@ -476,7 +476,7 @@
       seat.className = "seat";
       const text = el("div", "seat__text");
       text.append(el("strong", "", "Forecast right here."),
-        el("span", "muted", " Connect the Adena wallet to sign forecasts on Onyx. Browsing needs nothing."));
+        el("span", "muted", " Connect the Adena wallet to sign forecasts on gno.land. Browsing needs nothing."));
       const btn = el("button", "btn btn--primary btn--sm", "Connect wallet");
       btn.type = "button";
       btn.addEventListener("click", () => connect().catch(() => {}));
@@ -527,14 +527,14 @@
 
   const ok = (res) => res && (res.status === "success" || res.code === 0);
 
-  // ensureNetwork makes the wallet use this page's chain, adding Onyx to the
-  // wallet first if it doesn't know it.
+  // ensureNetwork makes the wallet use this page's chain, adding gno.land
+  // mainnet to the wallet first if it doesn't know it.
   async function ensureNetwork(adena) {
     let res = await adena.SwitchNetwork(CHAIN);
     if (ok(res) || res.type === "REDUNDANT_CHANGE_REQUEST") return;
     if (res.type === "UNADDED_NETWORK") {
-      res = await adena.AddNetwork({ chainId: CHAIN, chainName: "Onyx testnet", rpcUrl: RPC });
-      if (!ok(res) && res.type !== "NETWORK_ALREADY_EXISTS") throw new Error(res.message || "couldn't add the Onyx network");
+      res = await adena.AddNetwork({ chainId: CHAIN, chainName: "gno.land mainnet", rpcUrl: RPC });
+      if (!ok(res) && res.type !== "NETWORK_ALREADY_EXISTS") throw new Error(res.message || "couldn't add the gno.land mainnet network");
       res = await adena.SwitchNetwork(CHAIN);
       if (ok(res) || res.type === "REDUNDANT_CHANGE_REQUEST") return;
     }
@@ -580,7 +580,7 @@
       "insufficient funds", "insufficient fee", "account not found",
     ].find((m) => log.toLowerCase().includes(m));
     if (known === "account not found" || known === "insufficient funds") {
-      return "This account needs testnet GNOT first: get some free at faucet.gno.land, then try again.";
+      return "This account needs GNOT on gno.land mainnet to pay the fee (about 0.06 GNOT a forecast). Fund it, then try again.";
     }
     if (known) return known[0].toUpperCase() + known.slice(1) + ".";
     const line = log.split("\n").map((s) => s.trim()).find(Boolean);

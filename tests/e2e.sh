@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Seerhall end to end on a real local gno.land node at Onyx's commit,
-# configured like Onyx (inert code-submission policy, the gpao oracle as
+# Seerhall end to end on a real local gno.land node at mainnet's commit,
+# configured like mainnet and Onyx (inert code-submission policy, the gpao oracle as
 # the only approver; INERT=0 turns that off): deploys with
 # scripts/deploy.sh, then plays a full
 # game with gnokey, checking every result, then serves gnoweb and checks

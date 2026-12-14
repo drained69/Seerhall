@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Deploys Seerhall to a gno.land chain (default: the Onyx testnet) under
+# Deploys Seerhall to a gno.land chain (default: gno.land mainnet,
+# gnoland-1) under
 # your namespace:
 #
 #   gno.land/p/<NS>/seerhall/score    scoring, levels, gnome avatars
@@ -11,17 +12,20 @@
 # PASSWORD (read the key password from this variable instead of a prompt),
 # DRY_RUN=1 (only write the rewritten packages), OUT=<dir>.
 #
-# On Onyx a deployed package is stored inert until the network's approval
-# oracle (gpao) type-checks it and enables it, usually within a few
+# For the Onyx testnet: REMOTE=https://rpc.onyx.testnets.gno.land:443
+# CHAINID=onyx-1.
+#
+# On mainnet and Onyx a deployed package is stored inert until the network's
+# approval oracle (gpao) type-checks it and enables it, usually within a few
 # blocks; the script waits for that.
 set -euo pipefail
 
 NS="${NS:?set NS to your namespace (registered username or your g1 address)}"
 DRY_RUN="${DRY_RUN:-}"
 [ -n "$DRY_RUN" ] || KEY="${KEY:?set KEY to your gnokey key name}"
-REMOTE="${REMOTE:-https://rpc.onyx.testnets.gno.land:443}"
-CHAINID="${CHAINID:-onyx-1}"
-GAS_FEE="${GAS_FEE:-1000000ugnot}" # 1 GNOT: 10x the base price for 100M gas
+REMOTE="${REMOTE:-https://rpc.gno.land:443}"
+CHAINID="${CHAINID:-gnoland-1}"
+GAS_FEE="${GAS_FEE:-300000ugnot}" # 0.3 GNOT: 3x the minimum price for 100M gas
 GAS_WANTED="${GAS_WANTED:-100000000}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${OUT:-$(mktemp -d)}"
@@ -87,5 +91,5 @@ deploy "$OUT/hall" "$R_PATH"
 
 echo
 echo "Seerhall is live: $R_PATH"
-echo "  page:  /r/$NS/seerhall/hall (on the network's gnoweb, e.g. https://onyx.testnets.gno.land/r/$NS/seerhall/hall)"
+echo "  page:  /r/$NS/seerhall/hall on the network's gnoweb (mainnet: https://gno.land/r/$NS/seerhall/hall)"
 echo "  you are its admin and first host; seed the jury with AddElder (see docs/DEPLOY.md)."

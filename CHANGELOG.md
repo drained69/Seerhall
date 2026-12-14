@@ -6,12 +6,24 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Moved to gno.land mainnet** (`gnoland-1`, `https://rpc.gno.land:443`).
+  Mainnet runs the same gno v1.8.1 as Onyx, so the packages are unchanged
+  and keep the same paths under the deployer's address. The website,
+  `scripts/deploy.sh`, `scripts/env.sh` and `scripts/bot.sh` now default
+  to mainnet; Onyx stays available through `NETWORK=onyx` or
+  `REMOTE`/`CHAINID`. Default fees are lowered to a small multiple of the
+  minimum gas price, since mainnet GNOT is real (a website forecast pays
+  0.06 GNOT instead of 0.3).
+- `gno/ONYX_COMMIT` is renamed `gno/GNO_COMMIT`.
+
 ## [1.1.0] - 2026-12-07
 
 ### Added
 
 - **Website** (`site/`): a static site that reads questions and stats live
-  from the Onyx RPC with `vm/qeval`, draws the same gnomes as the realm,
+  from the chain's RPC with `vm/qeval`, draws the same gnomes as the realm,
   and lets players connect the Adena wallet and forecast from the page.
   It shows the connected player's level, rating and current forecasts,
   and falls back to a link when the RPC is unreachable. Ready for Vercel

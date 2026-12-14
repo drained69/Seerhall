@@ -1,7 +1,7 @@
 # Seerhall API reference
 
 Everything the realm exposes: functions, pages, queries, events and
-error messages. The realm path on Onyx is
+error messages. The realm path on gno.land mainnet is
 `gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall`;
 in the examples it is `$PKG` (set by `source scripts/env.sh`).
 

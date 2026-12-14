@@ -7,10 +7,12 @@ seriously.
 
 | Version | Supported |
 |---|---|
-| The deployment on the Onyx testnet (`gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall`) | Yes |
+| The deployment on gno.land mainnet (`gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall`) | Yes |
+| The earlier deployment on the Onyx testnet (same path) | Best effort |
 | The default branch of this repository | Yes |
 
-Seerhall runs on a testnet. Testnet GNOT has no monetary value.
+Seerhall runs on gno.land mainnet, where deposits are real GNOT. It has
+not had an external audit; play with amounts you can afford to lose.
 
 ## Reporting a vulnerability
 
@@ -34,7 +36,7 @@ In scope:
   eligibility, scoring, access control, rendering of user text;
 - `scripts/deploy.sh` and `scripts/bot.sh`.
 
-Out of scope: the gno.land chain itself, gnoweb, wallets and the Onyx
+Out of scope: the gno.land chain itself, gnoweb, wallets and the network
 infrastructure. Report those to the [gno.land project](https://github.com/gnolang/gno).
 
 ## Design

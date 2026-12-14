@@ -15,9 +15,9 @@
 set -euo pipefail
 KEY="${KEY:?set KEY}"
 PKG="${PKG:?set PKG to the hall realm path}"
-REMOTE="${REMOTE:-https://rpc.onyx.testnets.gno.land:443}"
-CHAINID="${CHAINID:-onyx-1}"
-GAS_FEE="${GAS_FEE:-1000000ugnot}"
+REMOTE="${REMOTE:-https://rpc.gno.land:443}"
+CHAINID="${CHAINID:-gnoland-1}"
+GAS_FEE="${GAS_FEE:-100000ugnot}"
 home=()
 [ -z "${GNOKEY_HOME:-}" ] || home=(-home "$GNOKEY_HOME")
 

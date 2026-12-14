@@ -1,15 +1,22 @@
-# Deploying Seerhall to Onyx
+# Deploying Seerhall
 
-A step-by-step guide to running your own hall on the Onyx testnet. Run the
+A step-by-step guide to running your own hall on gno.land mainnet. Run the
 commands on your own computer, in bash or zsh (the macOS default). Each
 step says how to check that it worked.
 
-| | |
-|---|---|
-| Chain ID | `onyx-1` |
-| RPC | `https://rpc.onyx.testnets.gno.land:443` |
-| Web | `https://onyx.testnets.gno.land` |
-| Faucet | the *Faucet* link in the footer of the web page |
+| | Mainnet (default) | Onyx testnet |
+|---|---|---|
+| Chain ID | `gnoland-1` | `onyx-1` |
+| RPC | `https://rpc.gno.land:443` | `https://rpc.onyx.testnets.gno.land:443` |
+| Web | `https://gno.land` | `https://onyx.testnets.gno.land` |
+| GNOT | real; there is no faucet | free from [faucet.gno.land](https://faucet.gno.land) |
+
+Both networks run gnolang/gno v1.8.1 (commit `296f29ac3`) and both park new
+code until the gpao approval oracle enables it, so the same code and
+scripts work on either. Everything below targets mainnet. To practise on
+Onyx first, put `REMOTE=https://rpc.onyx.testnets.gno.land:443
+CHAINID=onyx-1` in front of `scripts/deploy.sh` and `NETWORK=onyx` in front
+of `source scripts/env.sh`.
 
 You need git, Go 1.21 or newer and a C compiler (on macOS:
 `xcode-select --install`).
@@ -24,7 +31,7 @@ git clone https://github.com/drained69/Seerhall.git seerhall
 cd seerhall
 ```
 
-Build gno, gnokey, gnoland, gnoweb and gpao at Onyx's exact commit (a
+Build gno, gnokey, gnoland, gnoweb and gpao at mainnet's exact commit (a
 minute or two):
 
 ```bash
@@ -67,18 +74,19 @@ gnokey list
 
 ## 3. Fund it
 
-Request GNOT from the Onyx faucet for that address. You need about
+Send GNOT on mainnet to that address (there is no faucet). You need about
 10 GNOT to deploy and more to seed questions (each question costs about
-1.5 GNOT in fees and storage). Check the balance:
+0.5 GNOT in storage plus a small fee). Check the balance:
 
 ```bash
-gnokey query -remote https://rpc.onyx.testnets.gno.land:443 bank/balances/<your g1 address>
+gnokey query -remote https://rpc.gno.land:443 bank/balances/<your g1 address>
 ```
 
 ## 4. Deploy
 
-Your g1 address is your namespace; Onyx always accepts it. gnokey asks for
-the key's passphrase once per package. The script then waits for Onyx's
+Your g1 address is your namespace; the chain always accepts it (username
+namespaces are not open on mainnet yet). gnokey asks for the key's
+passphrase once per package. The script then waits for the network's
 approval oracle to enable each package, usually within a minute.
 
 ```bash
@@ -90,12 +98,12 @@ It ends with `Seerhall is live: gno.land/r/<your g1 address>/seerhall/hall`.
 - If it stops at "not live after 3 minutes", run the same command again.
   It skips what is already live.
 - If a transaction is refused for an insufficient fee, put
-  `GAS_FEE=2000000ugnot` in front.
+  `GAS_FEE=1000000ugnot` in front.
 - "invalid account password" means the passphrase was mistyped. Run it
   again; nothing was sent.
 
 Open your hall:
-`https://onyx.testnets.gno.land/r/<your g1 address>/seerhall/hall`
+`https://gno.land/r/<your g1 address>/seerhall/hall`
 
 ## 5. Set up each terminal
 
@@ -106,7 +114,7 @@ root:
 NS=<your g1 address> source scripts/env.sh
 ```
 
-This sets `PKG` (your realm path) and `NET` (the Onyx flags). Use `NET`
+This sets `PKG` (your realm path) and `NET` (the mainnet flags). Use `NET`
 as `"${NET[@]}"`, exactly as in the commands below; that form works in
 both bash and zsh.
 
@@ -190,7 +198,7 @@ CLOSE=$(date -u -v+5M +%Y-%m-%dT%H:%M:%SZ); RESOLVE=$(date -u -v+6M +%Y-%m-%dT%H
 ```
 
 ```bash
-gnokey maketx call -pkgpath $PKG -func Ask -args "Demo: is Onyx past block 1,600,000?" -args "YES if the Onyx block height is above 1,600,000 when this question resolves." -args $CLOSE -args $RESOLVE "${NET[@]}" seerhall-admin
+gnokey maketx call -pkgpath $PKG -func Ask -args "Demo: is gno.land mainnet past block 2,500,000?" -args "YES if the gnoland-1 block height is above 2,500,000 when this question resolves." -args $CLOSE -args $RESOLVE "${NET[@]}" seerhall-admin
 ```
 
 Note the id it prints, for example `(3 int)`. **Restore** the defaults
@@ -244,7 +252,7 @@ gnokey maketx call -pkgpath $PKG -func TransferAdmin -args <new admin address> "
 ## 10. Host the website
 
 `site/` is a static website (HTML, CSS and one script, no build step). It
-reads the realm straight from the Onyx RPC and lets players forecast with
+reads the realm straight from the mainnet RPC and lets players forecast with
 the Adena wallet. To host it on [Vercel](https://vercel.com):
 
 1. **Add New → Project**, and import this repository from GitHub.
@@ -265,7 +273,8 @@ these overrides only work on localhost.
 
 ## Costs
 
-Measured on the live deployment (testnet GNOT is free from the faucet):
+Measured on the Onyx deployment; mainnet runs the same code at the same
+gas and storage prices (1 ugnot per 1000 gas, 100 ugnot per byte):
 
 | Action | Gas used | Storage deposit | Notes |
 |---|---:|---:|---|
@@ -277,8 +286,9 @@ Measured on the live deployment (testnet GNOT is free from the faucet):
 | `Finalize` (dispute, 1 forecaster) | 11.3M | 0.86 GNOT | pays out deposits and scores the first 10 forecasts |
 
 On top of this, every transaction pays the fee set with `-gas-fee`. The
-commands in this guide use 1 GNOT, well above Onyx's current minimum, so
-they keep working if the gas price rises.
+commands in this guide (through `NET`) pay 0.1 GNOT for 50M gas, twice the
+current minimum, so they keep working if the gas price rises. Check the
+current price with `gnokey query -remote https://rpc.gno.land:443 auth/gasprice`.
 
 ## Troubleshooting
 
@@ -288,7 +298,7 @@ they keep working if the gas price rises.
 | `flag provided but not defined: -gas-fee …` | `$NET` used as a string in zsh | Use `"${NET[@]}"` after `source scripts/env.sh` |
 | `invalid account password` | Mistyped passphrase | Run it again |
 | `no such host` | Network or DNS hiccup | Check your connection or VPN and retry |
-| `insufficient fee` | Gas price went up | Use `-gas-fee 2000000ugnot` |
+| `insufficient fee` | Gas price went up | Use a higher `-gas-fee`, e.g. `-gas-fee 500000ugnot` |
 | `too early …` / `still voting` | The window hasn't ended on chain | Wait a minute and retry |
 | `only hosts can ask questions` | Wrong key | Ask with the admin or a host key |
 | `hosts cannot forecast …` | The host tried to forecast | Forecast from another key |
