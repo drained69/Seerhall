@@ -108,6 +108,7 @@ network's code-approval oracle and are live.
 | RPC | `https://rpc.gno.land:443` |
 | Realm | `gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall` |
 | Package | `gno.land/p/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/score` |
+| Deploy transactions | `score`: block 2,283,914, tx `sLrPCHbiRlL4t9ysVX7teb1Yn1F5UPrjQdmfUnsXbFQ=` (9.3M gas) · `hall`: block 2,285,794, tx `bkLlntk5c2hYt93BRbnNJHAVURf6UzrbA0D3MYhpLC0=` (64.0M gas) |
 | Toolchain | gnolang/gno v1.8.1, `296f29ac3`: the exact release mainnet and Onyx run |
 | Testnet | The same packages are also live on Onyx (`onyx-1`) at the same paths, on [onyx.testnets.gno.land](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall) |
 
@@ -199,7 +200,16 @@ static server, for example `npx serve site`.
 NS=<your g1 address> KEY=<your gnokey key> scripts/deploy.sh
 ```
 
-The deployer becomes the admin and first host. The step-by-step guide,
+The deployer becomes the admin and first host. On mainnet each package
+waits for the network's approval oracle before it goes live, which can take
+from minutes to hours when the queue is busy. Then seed the hall with an
+elder and a few questions:
+
+```bash
+KEY=<your gnokey key> ELDER=<an elder's g1 address> NS=<your g1 address> scripts/seed.sh
+```
+
+The step-by-step guide,
 including funding, seeding questions and a demo question that settles in
 minutes, is in **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 
@@ -266,6 +276,7 @@ Every function, page, event and error message is documented in
 ├── scripts/
 │   ├── setup.sh               builds the toolchain at mainnet's commit into .work/
 │   ├── deploy.sh              deploys both packages and waits for approval
+│   ├── seed.sh                waits until the hall is live, then adds an elder and asks questions
 │   ├── env.sh                 sets up a terminal: PATH, PKG, NET
 │   └── bot.sh                 the agent player
 ├── tests/

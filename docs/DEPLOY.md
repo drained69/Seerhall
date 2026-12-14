@@ -124,6 +124,16 @@ not sent, so it cost nothing.
 
 ## 6. Seed the tavern
 
+**The quick way.** `scripts/seed.sh` waits until the realm is live, asks
+for your passphrase once, then adds an elder and asks three starter
+questions about gno.land (edit them in the script first if you like):
+
+```bash
+KEY=seerhall-admin ELDER=<elder address> NS=<your g1 address> scripts/seed.sh
+```
+
+Or do it by hand:
+
 **Ask questions.** Arguments: title, resolution criteria, when
 forecasting closes, and from when the outcome can be reported (UTC dates or
 times):

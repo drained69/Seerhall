@@ -17,11 +17,15 @@ project uses [Semantic Versioning](https://semver.org/).
   minimum gas price, since mainnet GNOT is real (a website forecast pays
   0.06 GNOT instead of 0.3).
 - `gno/ONYX_COMMIT` is renamed `gno/GNO_COMMIT`.
+- While the realm waits for the network's code approval, the website says
+  so ("opening soon") instead of reporting the RPC as unreachable.
 
 ## [1.1.0] - 2026-12-07
 
 ### Added
 
+- `scripts/seed.sh`: waits until a freshly deployed hall is live, then
+  adds an elder and asks starter questions with one passphrase prompt.
 - **Website** (`site/`): a static site that reads questions and stats live
   from the chain's RPC with `vm/qeval`, draws the same gnomes as the realm,
   and lets players connect the Adena wallet and forecast from the page.

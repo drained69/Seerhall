@@ -347,20 +347,33 @@
   }
 
   function renderOffline(err) {
+    // A realm that was submitted but not yet enabled by the network's approval
+    // oracle answers "package not found": the chain is fine, the game isn't
+    // open yet.
+    const pending = /package not found/i.test(String(err && err.message));
     const status = $("hero-status");
-    status.textContent = "offline";
+    status.textContent = pending ? "opening soon" : "offline";
     status.className = "tag";
-    $("hero-title").textContent = "Couldn't reach the gno.land RPC from this browser.";
-    $("hero-seers").textContent = "open the realm directly";
+    $("hero-title").textContent = pending
+      ? "The tavern is deployed and waiting for gno.land to approve it."
+      : "Couldn't reach the gno.land RPC from this browser.";
+    $("hero-seers").textContent = pending ? "the board opens once it's live" : "open the realm directly";
     $("hero-link").href = WEB;
     $("stat-questions").textContent = "–";
     $("stat-forecasts").textContent = "–";
-    $("stats-src").textContent = "gno.land RPC unreachable right now; numbers appear when it responds.";
+    $("stats-src").textContent = pending
+      ? "Deployed to gno.land mainnet; numbers appear once the network enables the realm."
+      : "gno.land RPC unreachable right now; numbers appear when it responds.";
 
     const box = $("questions");
     box.replaceChildren();
     const p = el("p", "notice");
-    p.append("The live board couldn't be loaded. ", link(WEB, "", "Open the tavern on gnoweb →"));
+    if (pending) {
+      p.append("Seerhall is deployed on gno.land mainnet and waiting for the network's code approval. ",
+        "Questions appear here as soon as it is enabled.");
+    } else {
+      p.append("The live board couldn't be loaded. ", link(WEB, "", "Open the tavern on gnoweb →"));
+    }
     box.append(p);
     console.warn("seerhall: live data unavailable:", err);
   }
