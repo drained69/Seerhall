@@ -23,6 +23,9 @@ project uses [Semantic Versioning](https://semver.org/).
   seconds if the first load fails; a question with no forecasts no longer
   reads "crowd says YES".
 - Website screenshots retaken from the mainnet board.
+- The website and README give the full cost of a first forecast (the fee plus
+  the chain's storage deposit), and the site's status table no longer says the
+  300-player stress test runs in CI (it runs with `make stress`).
 
 ## [1.1.0] - 2026-12-07
 

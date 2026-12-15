@@ -601,7 +601,7 @@
       "insufficient funds", "insufficient fee", "account not found",
     ].find((m) => log.toLowerCase().includes(m));
     if (known === "account not found" || known === "insufficient funds") {
-      return "This account needs GNOT on gno.land mainnet to pay the fee (about 0.06 GNOT a forecast). Fund it, then try again.";
+      return "This account needs GNOT on gno.land mainnet: a first forecast on a question takes about 0.4 GNOT (a 0.06 GNOT fee plus a storage deposit of about 0.33 GNOT). Fund it, then try again.";
     }
     if (known) return known[0].toUpperCase() + known.slice(1) + ".";
     const line = log.split("\n").map((s) => s.trim()).find(Boolean);

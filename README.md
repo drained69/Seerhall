@@ -164,7 +164,9 @@ The full rules, every parameter and a worked example with payouts are in
 ### Play in the browser
 
 1. Install the [Adena](https://adena.app) wallet and fund it with a little
-   GNOT on gno.land mainnet (a forecast costs about 0.06 GNOT in fees).
+   GNOT on gno.land mainnet (about 0.5 GNOT is plenty: a first forecast on a
+   question costs a 0.06 GNOT fee plus a one-time storage deposit of about
+   0.33 GNOT; changing it later costs little more than the fee).
 2. Open [seerhall.vercel.app](https://seerhall.vercel.app) and click
    **Connect wallet**. The site adds and switches to gno.land mainnet for you.
 3. Slide an open question to your probability and sign.
