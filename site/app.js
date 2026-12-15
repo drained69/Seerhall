@@ -105,7 +105,7 @@
 
   async function abci(queryPath, data) {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 8000);
+    const timer = setTimeout(() => ctrl.abort(), 15000); // the public RPC is sometimes slow
     try {
       // A plain string body keeps this a "simple" CORS request (no preflight).
       const res = await fetch(RPC, {
@@ -409,7 +409,12 @@
       loadSeers();
     } catch (err) {
       // A failed refresh keeps the last good data on screen.
-      if (!state.loaded) renderOffline(err);
+      if (!state.loaded) {
+        renderOffline(err);
+        // Until the first load succeeds, try again soon rather than waiting
+        // for the minute-long refresh.
+        if (!state.retry) state.retry = setTimeout(() => { state.retry = null; load(); }, 10000);
+      }
     }
   }
 
