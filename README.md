@@ -65,6 +65,8 @@ no off-chain component.
 |---|---|---|---|
 | ![The tavern page in gnoweb](docs/screens/tavern.png) | ![A question with a jury verdict](docs/screens/question-jury.png) | ![A player page](docs/screens/player.png) | ![The jury vote form](docs/screens/question-vote.png) |
 
+<sub>These gnoweb pages are from the full game played on the Onyx testnet; mainnet runs the same realm.</sub>
+
 ## Features
 
 - **Honest forecasting.** Forecasts are graded with the Brier score, a
@@ -109,6 +111,7 @@ network's code-approval oracle and are live.
 | Realm | `gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall` |
 | Package | `gno.land/p/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/score` |
 | Deploy transactions | `score`: block 2,283,914, tx `sLrPCHbiRlL4t9ysVX7teb1Yn1F5UPrjQdmfUnsXbFQ=` (9.3M gas) · `hall`: block 2,285,794, tx `bkLlntk5c2hYt93BRbnNJHAVURf6UzrbA0D3MYhpLC0=` (64.0M gas) |
+| Seeded | An elder and three open questions (block height, the gno v1.9.0 release, the approval queue), asked with [`scripts/seed.sh`](scripts/seed.sh) |
 | Toolchain | gnolang/gno v1.8.1, `296f29ac3`: the exact release mainnet and Onyx run |
 | Testnet | The same packages are also live on Onyx (`onyx-1`) at the same paths, on [onyx.testnets.gno.land](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall) |
 

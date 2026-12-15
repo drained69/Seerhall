@@ -235,7 +235,9 @@
     status.className = `tag ${statusClass(q.status)}`;
     $("hero-id").textContent = `#${q.id}`;
     $("hero-title").textContent = q.title;
-    $("hero-crowd").textContent = q.forecasts ? `${q.crowd}%` : "No forecasts yet:";
+    $("hero-crowd").textContent = q.forecasts ? `${q.crowd}%` : "No forecasts yet";
+    const say = $("hero-crowd-say");
+    if (say) say.hidden = !q.forecasts;
     $("hero-fill").style.width = `${q.forecasts ? q.crowd : 0}%`;
     $("hero-seers").textContent = `${q.forecasts ? seers(q.forecasts) : "be the first"} · ${timing(q)}`;
     $("hero-link").href = `${WEB}:q/${q.id}`;
@@ -359,6 +361,7 @@
       : "Couldn't reach the gno.land RPC from this browser.";
     $("hero-seers").textContent = pending ? "the board opens once it's live" : "open the realm directly";
     $("hero-link").href = WEB;
+    if ($("hero-crowd-say")) $("hero-crowd-say").hidden = true;
     $("stat-questions").textContent = "–";
     $("stat-forecasts").textContent = "–";
     $("stats-src").textContent = pending

@@ -19,6 +19,10 @@ project uses [Semantic Versioning](https://semver.org/).
 - `gno/ONYX_COMMIT` is renamed `gno/GNO_COMMIT`.
 - While the realm waits for the network's code approval, the website says
   so ("opening soon") instead of reporting the RPC as unreachable.
+- The website waits up to 15 seconds for the RPC and retries after 10
+  seconds if the first load fails; a question with no forecasts no longer
+  reads "crowd says YES".
+- Website screenshots retaken from the mainnet board.
 
 ## [1.1.0] - 2026-12-07
 
