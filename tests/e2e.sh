@@ -68,7 +68,7 @@ if gnokey query -remote "$RPC" auth/accounts/g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhf
 fi
 startnode
 if [ "${INERT:-1}" = 1 ]; then
-  # Like Onyx: new packages are parked ("inert") until the gpao oracle,
+  # Like mainnet and Onyx: new packages are parked ("inert") until the gpao oracle,
   # the only approver, type-checks them and sends MsgEnablePackage.
   kill "$NODE"; wait "$NODE" 2>/dev/null || true
   jq --arg a "$APPROVER" '.app_state.vm.params.code_submission_policy = "inert"
@@ -82,7 +82,7 @@ if [ "${INERT:-1}" = 1 ]; then
   pids+=($!)
   [ "$(gnokey query -remote "$RPC" params/vm:p:code_submission_policy | sed -n 's/^data: "\(.*\)"$/\1/p')" = inert ] ||
     die "the node is not running the inert policy"
-  ok "node up with Onyx's inert code-submission policy and gpao as the only approver"
+  ok "node up with mainnet's inert code-submission policy and gpao as the only approver"
 else
   ok "node up"
 fi

@@ -153,10 +153,10 @@ Vercel (`vercel.json`). It holds no state of its own:
 | The top seers table | `vm/qrender` of the realm's `board` page |
 | Gnomes | a JavaScript port of `score.Gnome`, checked against the realm's SVG |
 
-Queries are JSON-RPC `abci_query` calls to the public Onyx RPC, sent as
+Queries are JSON-RPC `abci_query` calls to the public gno.land mainnet RPC, sent as
 simple CORS requests. Forecasts are an ordinary `/vm.m_call` of
 `Forecast(id, prob)` signed in the Adena wallet, which the page first
-switches (or adds) to the Onyx network. `tests/site-check.js` runs the
+switches (or adds) to gno.land mainnet (`gnoland-1`). `tests/site-check.js` runs the
 page against a real node and compares everything it shows with the realm.
 
 ## Limits
