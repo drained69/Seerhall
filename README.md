@@ -16,7 +16,7 @@ decides what actually happened.
 [![Live on gno.land mainnet](https://img.shields.io/badge/live%20on-gno.land%20mainnet-6b4fbb)](https://gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall)
 
 [**Play at seerhall.vercel.app**](https://seerhall.vercel.app)
-· [**Watch the 3-minute demo**](https://youtu.be/63YbBjhJYlI)
+· [**Watch the 3-minute demo**](https://youtu.be/CUuQR3j1X5A)
 · [Realm on gnoweb](https://gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall)
 · [How it works](docs/GAME.md)
 · [API](docs/API.md)
@@ -104,7 +104,7 @@ network's code-approval oracle and are live.
 |---|---|
 | **App** | https://gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall |
 | **Website** | https://seerhall.vercel.app · [`site/`](site/): reads the live realm from the mainnet RPC and lets players forecast with the Adena wallet. Static, no backend ([hosting](docs/DEPLOY.md#10-host-the-website)) |
-| **Demo video** | https://youtu.be/63YbBjhJYlI (3 minutes) |
+| **Demo video** | https://youtu.be/CUuQR3j1X5A (3 minutes, on mainnet) |
 | **A full jury round, played live on Onyx** | [Question #4](https://onyx.testnets.gno.land/r/g10y4q0lhfkynwmnsg5vwme0558l38ez94t39epw/seerhall/hall:q/4): wrong report → challenge → jury vote → payouts → scoring |
 | Network | gno.land mainnet, chain ID `gnoland-1` |
 | RPC | `https://rpc.gno.land:443` |
