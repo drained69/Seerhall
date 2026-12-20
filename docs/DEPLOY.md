@@ -291,7 +291,7 @@ gas and storage prices (1 ugnot per 1000 gas, 100 ugnot per byte):
 | Deploy `score` | 9.0M | | one-off |
 | Deploy `hall` | 54.5M | | one-off |
 | `Ask` | 9.2–9.5M | 0.40–0.50 GNOT | grows with the length of the text |
-| `Forecast` (first on a question) | 7.8M | 0.33 GNOT | updating a forecast stores almost nothing new |
+| `Forecast` (first on a question) | 7.8M | 0.1–0.45 GNOT | updating a forecast stores almost nothing new |
 | `Report` / `Challenge` | 5–8M | < 0.01 GNOT | plus the 1 GNOT deposit, returned if you were right |
 | `Finalize` (dispute, 1 forecaster) | 11.3M | 0.86 GNOT | pays out deposits and scores the first 10 forecasts |
 
